@@ -25,7 +25,7 @@ outputs = inputs@{ pastry, nurl, ... }:
           paths = [
           ./nurl-channel.nix
         ];
-          extraArgs = { nurl-lib = inputs.nurl.packages.default; };
+          specialArgs = {system, ...} : { nurl-lib = inputs.nurl.packages.${system}.default; };
         };
       };
     };

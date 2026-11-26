@@ -5,6 +5,7 @@
   lib,
   rustPlatform,
   pkg-config,
+  makeWrapper,
   nurl-lib,
   nix,
   openssl,
