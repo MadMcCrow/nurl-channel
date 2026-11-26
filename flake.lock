@@ -63,6 +63,27 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
+    "nurl": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794524114,
+        "narHash": "sha256-YVVZzo4SSLz7SG0pX4Na7xFeBj23EvNDRMDFX5ViCVg=",
+        "owner": "MadMcCrow",
+        "repo": "nurl",
+        "rev": "f22d792429a388898d3a5024b6b1cc83d8df84a1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "MadMcCrow",
+        "ref": "nurl-lib",
+        "repo": "nurl",
+        "type": "github"
+      }
+    },
     "pastry": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -74,11 +95,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1795648828,
-        "narHash": "sha256-tDu5s8gqx95rrEep0UAVs42btKnRxSQXve+9QUoTOgE=",
+        "lastModified": 1795699489,
+        "narHash": "sha256-Utlc1gR++1Zl4D+JD0c0xI6E29IMuptqoWNBab68kGM=",
         "owner": "MadMcCrow",
         "repo": "pastry",
-        "rev": "6499525874a846b5f3960935708544aef930db1b",
+        "rev": "fc6ee5e0800c63fe72cec51ce05ec53d78a7a273",
         "type": "github"
       },
       "original": {
@@ -90,6 +111,7 @@
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
+        "nurl": "nurl",
         "pastry": "pastry"
       }
     },

@@ -5,6 +5,7 @@
   lib,
   rustPlatform,
   pkg-config,
+  nurl-lib,
   openssl,
   libgit2,
   zlib,
@@ -19,11 +20,13 @@ rustPlatform.buildRustPackage {
   cargoLock = {
     lockFile = ./Cargo.lock;
     # nurl is a git dependency (fork)
-    allowBuiltinFetchGit = true;
+    # allowBuiltinFetchGit = true;
   };
 
-  nativeBuildInputs = [
-    pkg-config
+  nativeBuildInputs = [pkg-config];
+
+  buildInputs = [
+    nurl-lib
     openssl
     libgit2
     zlib

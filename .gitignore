@@ -1,2 +1,5 @@
 # rust build
 target
+
+# MacOS
+*.DS_Store

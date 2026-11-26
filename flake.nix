@@ -10,15 +10,23 @@
       url = "github:MadMcCrow/pastry";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # our nurl-lib fork
+    nurl = {
+      url = "github:MadMcCrow/nurl/nurl-lib";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
-outputs = { pastry, ... }:
-  pastry.lib.mkFlake {
+outputs = inputs@{ pastry, nurl, ... }:
+  pastry.lib.mkFlake inputs {
       imports = builtins.attrValues pastry.flakeModules;
       pastry = {
         fmt.extraConfig.programs.rustfmt.enable = true;
-        packages.paths = [
+        packages = {
+          paths = [
           ./nurl-channel.nix
         ];
+          extraArgs = { nurl-lib = inputs.nurl.packages.default; };
+        };
       };
     };
 }
