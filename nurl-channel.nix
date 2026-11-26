@@ -6,31 +6,41 @@
   rustPlatform,
   pkg-config,
   nurl-lib,
+  nix,
   openssl,
   libgit2,
   zlib,
   ...
 }:
+let
+  name = "nurl-channel";
+  src  = ./nurl-channel;
+in
 rustPlatform.buildRustPackage {
-  pname = "nurl-channel";
+  pname = name;
   version = "0.1.0";
-
-  src = ./.;
-
+  inherit src;
   cargoLock = {
-    lockFile = ./Cargo.lock;
-    # nurl is a git dependency (fork)
+    lockFile = src + "/Cargo.lock";
     # allowBuiltinFetchGit = true;
   };
-
-  nativeBuildInputs = [pkg-config];
-
+  # deps :
+  nativeBuildInputs = [
+    pkg-config
+    makeWrapper
+  ];
   buildInputs = [
     nurl-lib
     openssl
     libgit2
     zlib
+    nix
   ];
+
+  postInstall = ''
+      wrapProgram $out/bin/${name} \
+        --prefix PATH : ${lib.makeBinPath [ nix ]}
+    '';
 
   meta = {
     description = "Follow channels and git sources, and generate nurl fetcher files";
