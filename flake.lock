@@ -110,11 +110,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1795722808,
-        "narHash": "sha256-kU7057k0Pc/4/7eJSbvzou36bELbBPlFXFQy4KjdaB0=",
+        "lastModified": 1795812732,
+        "narHash": "sha256-Qji/bTfFOV6QySgttLNmKCLjx48b52QpX0JRSm2rvMY=",
         "owner": "MadMcCrow",
         "repo": "pastry",
-        "rev": "732e3294be38a4d2bbd08730fbce9b9670df915c",
+        "rev": "2a4e231b735169e7fdef97dc01b2c6c1b9b2802c",
         "type": "github"
       },
       "original": {

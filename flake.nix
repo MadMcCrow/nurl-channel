@@ -26,9 +26,13 @@
       ...
     }:
     pastry.lib.mkFlake inputs {
-      imports = builtins.attrValues pastry.flakeModules;
+      # use all pastry modules
+      imports = [ ./tests ] ++ builtins.attrValues pastry.flakeModules;
+      # set pastry
       pastry = {
+        # format with rust
         fmt.extraConfig.programs.rustfmt.enable = true;
+        # add nurl-channel as output
         packages = {
           paths = [
             ./nurl-channel.nix
