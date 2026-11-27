@@ -1,5 +1,8 @@
 # rust build
 target
 
+# nix build
+result
+
 # MacOS
 *.DS_Store
