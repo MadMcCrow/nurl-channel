@@ -3,20 +3,20 @@
 mod app;
 mod manifest;
 mod sources;
+mod output;
 
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-use clap::Parser;
 use eyre::{Result, eyre};
-use nurl::cli::Opts;
 
 use crate::{
     app::{Outcome, Status},
     manifest::{Entry, Manifest, Pin},
     sources::Source,
+    output::source_output,
 };
 
 // re-export the app
@@ -30,13 +30,6 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
     fs::write(&tmp, format!("{}\n", text.trim_end()))?;
     fs::rename(&tmp, path)?;
     Ok(())
-}
-
-/// run nurl as a library
-pub fn fetcher_expression(args: &[String]) -> Result<String> {
-    // create a chain from arguments
-    let argv = std::iter::once("nurl".to_owned()).chain(args.iter().cloned());
-    nurl::nurl(Opts::try_parse_from(argv)?)
 }
 
 /// Check that a pin has an update
@@ -60,9 +53,9 @@ pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
     if entry.fetched.as_deref() == Some(latest.as_str()) && output.exists() {
         return Ok(Outcome::NoChange);
     }
-
     // otherwise call nurl, write
-    let expression = fetcher_expression(&entry.source.nurl_args(&latest))?;
+    // TODO : create an output class
+    let expression = source_output(&entry.source, &latest)?;
     write_atomic(&output, &expression)?;
 
     // update the entry
