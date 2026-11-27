@@ -1,6 +1,7 @@
 //! an entry in the manifest file
 
 use crate::manifest::Pin;
+use crate::sources::Source;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -26,13 +27,16 @@ pub struct Entry {
 impl Entry {
     pub fn new(source: Pin, output: Option<PathBuf>) -> Self {
         Self {
-            source: source,
+            source: source.clone(),
             fetched: None,
             last_updated: 0, //UNIX_EPOCH -> 1/1/70 -> just like the nix store
             last_notified: 0,
             output: match output {
                 Some(x) => x,
-                None => PathBuf::from("{source.name()}.nix"),
+                None => {
+                    let filename = source.name();
+                    PathBuf::from(format!("{filename}.nix"))
+                },
             },
         }
     }

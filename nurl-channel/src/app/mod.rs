@@ -129,7 +129,7 @@ impl App {
         let name = name.unwrap_or(source.name());
         let output: PathBuf = output
             .map(Into::into)
-            .unwrap_or(self.target_dir.join("{name}.nix"));
+            .unwrap_or(self.target_dir.join(format!("{name}.nix")));
         // mutable borrow happens last :
         let manifest = self.try_get_manifest_mut()?;
         add_pin(manifest, name, source.clone(), output)
