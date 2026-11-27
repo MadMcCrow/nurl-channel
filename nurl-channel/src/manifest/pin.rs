@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use crate::app::AddSource;
 use crate::sources::{Channel, Git, Source};
 
-
 /// A source, as written in the manifest.
 /// allows to abstract the sources and de/serialize
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -17,7 +16,6 @@ pub enum Pin {
 }
 
 impl Source for Pin {
-
     fn latest(&self) -> Result<String> {
         match self {
             Self::Git(s) => s.latest(),

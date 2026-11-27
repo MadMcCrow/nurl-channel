@@ -1,7 +1,7 @@
 //! the different apps commands
 
 use clap::{Parser, Subcommand};
-use std::{path::PathBuf};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(version, about)]

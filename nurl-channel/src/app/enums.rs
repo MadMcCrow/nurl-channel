@@ -13,22 +13,22 @@ impl Into<bool> for Status {
     fn into(self) -> bool {
         match self {
             Status::UpToDate => true,
-            Status::UpdateAvailable => false
+            Status::UpdateAvailable => false,
         }
     }
 }
 impl From<bool> for Status {
-    fn from(value : bool) -> Self {
+    fn from(value: bool) -> Self {
         match value {
-            true => Status::UpToDate ,
-            false => Status::UpdateAvailable
+            true => Status::UpToDate,
+            false => Status::UpdateAvailable,
         }
     }
 }
 impl Not for Status {
     type Output = Self;
     fn not(self) -> Self {
-        let as_bool : bool = self.into();
+        let as_bool: bool = self.into();
         (!as_bool).into()
     }
 }

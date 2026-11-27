@@ -34,10 +34,10 @@ impl Source for Git {
     }
 
     fn name(&self) -> &str {
-               self.url
-                   .rsplit('/')
-                   .next()
-                   .unwrap_or(&self.url)
-                   .trim_end_matches(".git")
+        self.url
+            .rsplit('/')
+            .next()
+            .unwrap_or(&self.url)
+            .trim_end_matches(".git")
     }
 }

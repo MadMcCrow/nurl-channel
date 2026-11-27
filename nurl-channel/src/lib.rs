@@ -15,7 +15,7 @@ use nurl::cli::Opts;
 
 use crate::{
     app::{Outcome, Status},
-    manifest::{Manifest, Entry, Pin},
+    manifest::{Entry, Manifest, Pin},
     sources::Source,
 };
 
@@ -71,7 +71,12 @@ pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
 }
 
 /// add a new source to the state file. creates the directory and file if needed.
-pub fn add_pin(manifest: &mut Manifest, name: &str, source: Pin, output : impl Into<PathBuf> ) -> Result<()> {
+pub fn add_pin(
+    manifest: &mut Manifest,
+    name: &str,
+    source: Pin,
+    output: impl Into<PathBuf>,
+) -> Result<()> {
     // the name becomes a file name
     let valid = !name.is_empty()
         && name

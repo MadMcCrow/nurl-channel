@@ -1,18 +1,17 @@
 //! main program
-mod enums;
 mod commands;
+mod enums;
 
+use clap::Parser;
 use eyre::Result;
 use std::{env, path::PathBuf, process::ExitCode};
-use clap::Parser;
 
-pub use commands::{Command, Cli, AddSource};
+pub use commands::{AddSource, Cli, Command};
 pub use enums::{Outcome, Status};
 
-use crate::{update_pin, check_pin, add_pin};
 use crate::manifest::{Manifest, Pin};
 use crate::sources::Source;
-
+use crate::{add_pin, check_pin, update_pin};
 
 /// exit code of `check --exit-code` when an update is available
 pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
@@ -28,12 +27,10 @@ pub struct App {
     manifest: Option<Manifest>,
 
     /// task struct, borrowed from CLI
-    command : Command,
+    command: Command,
 }
 
-
 impl App {
-
     /// parse the CLI. can fail
     pub fn init() -> Result<Self> {
         let Cli {
@@ -42,7 +39,7 @@ impl App {
             command,
         } = Cli::parse();
         // be smart : pre-fix the paths
-        let target_dir =  match target_dir {
+        let target_dir = match target_dir {
             Some(x) => x,
             None => env::current_dir()?,
         };
@@ -52,23 +49,25 @@ impl App {
         };
 
         let new_app = Self {
-           command : command.clone(),
-           target_dir : target_dir.clone(),
-           manifest : Some(match command {
-               Command::Add {..}  => Manifest::load_or_new(manifest_path)?,
-               _ => Manifest::load(manifest_path)?,
-           }),
+            command: command.clone(),
+            target_dir: target_dir.clone(),
+            manifest: Some(match command {
+                Command::Add { .. } => Manifest::load_or_new(manifest_path)?,
+                _ => Manifest::load(manifest_path)?,
+            }),
         };
         Ok(new_app)
     }
 
     fn try_get_manifest(&self) -> Result<&Manifest> {
-       self.manifest.as_ref()
+        self.manifest
+            .as_ref()
             .ok_or_else(|| eyre::eyre!("Manifest file not found"))
     }
 
     fn try_get_manifest_mut(&mut self) -> Result<&mut Manifest> {
-       self.manifest.as_mut()
+        self.manifest
+            .as_mut()
             .ok_or_else(|| eyre::eyre!("Manifest file not found"))
     }
 
@@ -77,11 +76,9 @@ impl App {
     fn targets(&self, name: Option<&str>) -> Vec<String> {
         match name {
             Some(name) => vec![name.to_owned()],
-            None => {
-                match self.try_get_manifest() {
-                    Ok(x) => x.names(),
-                    Err(_) => Vec::new()
-                }
+            None => match self.try_get_manifest() {
+                Ok(x) => x.names(),
+                Err(_) => Vec::new(),
             },
         }
     }
@@ -122,10 +119,17 @@ impl App {
     }
 
     // run command : add a source ( and create manifest if not present)
-    fn add(&mut self, name: Option<&str>, pin : impl Into<Pin>, output : Option<impl Into<PathBuf>>) -> Result<()> {
+    fn add(
+        &mut self,
+        name: Option<&str>,
+        pin: impl Into<Pin>,
+        output: Option<impl Into<PathBuf>>,
+    ) -> Result<()> {
         let source = pin.into().clone();
         let name = name.unwrap_or(source.name());
-        let output : PathBuf = output.map(Into::into).unwrap_or(self.target_dir.join("{name}.nix"));
+        let output: PathBuf = output
+            .map(Into::into)
+            .unwrap_or(self.target_dir.join("{name}.nix"));
         // mutable borrow happens last :
         let manifest = self.try_get_manifest_mut()?;
         add_pin(manifest, name, source.clone(), output)
@@ -134,11 +138,18 @@ impl App {
     // run command ()
     pub fn run(&mut self) -> Result<ExitCode> {
         match self.command {
-            Command::Add { ref name, ref source, ref output } => {
+            Command::Add {
+                ref name,
+                ref source,
+                ref output,
+            } => {
                 self.add(Some(&name.clone()), source.clone(), output.clone())?;
                 Ok(ExitCode::SUCCESS)
             }
-            Command::Check { ref name, ref exit_code } => {
+            Command::Check {
+                ref name,
+                ref exit_code,
+            } => {
                 let current = self.check(name.as_deref())?;
                 if (!current).into() && *exit_code {
                     Ok(ExitCode::from(EXIT_UPDATE_AVAILABLE))

@@ -1,5 +1,20 @@
 {
   "nodes": {
+    "crane": {
+      "locked": {
+        "lastModified": 1794962885,
+        "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "95e62def851e9d650f0eab63cb4f59a3306e20bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -95,11 +110,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1795722484,
-        "narHash": "sha256-r+6R8ytJ1NLiNDKGvE6f9VWfylvLx6AAhovXW72Z7rA=",
+        "lastModified": 1795722808,
+        "narHash": "sha256-kU7057k0Pc/4/7eJSbvzou36bELbBPlFXFQy4KjdaB0=",
         "owner": "MadMcCrow",
         "repo": "pastry",
-        "rev": "804a9c3423dd2d98aad1d1bd48a9e2ad6a9acb1f",
+        "rev": "732e3294be38a4d2bbd08730fbce9b9670df915c",
         "type": "github"
       },
       "original": {
@@ -110,6 +125,7 @@
     },
     "root": {
       "inputs": {
+        "crane": "crane",
         "nixpkgs": "nixpkgs",
         "nurl": "nurl",
         "pastry": "pastry"
