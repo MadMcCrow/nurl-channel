@@ -15,7 +15,7 @@ fn fetcher_expression(args: &[String]) -> Result<String> {
 /// wrap a text in a nix function.
 fn wrap_nix_function(fetcher : String ) -> String {
     format!(
-        "{{pkgs,...}} :\nwith pkgs;\n{{\n{}\n}}",
+        "{{pkgs,...}} :\nwith pkgs;\n{}",
         fetcher
     )
 }
