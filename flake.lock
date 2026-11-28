@@ -92,11 +92,19 @@
     },
     "nixpkgs": {
       "locked": {
+<<<<<<< HEAD
         "lastModified": 1795911899,
         "narHash": "sha256-SBSMjrMszjivAkz/ppocNu6AF7GIxCeLJvV/V5C1fTg=",
         "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
         "type": "tarball",
         "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1132319.e713fda5ec9f/nixexprs.tar.xz?lastModified=1795911899&rev=e713fda5ec9fad59317d86214b1ee646a11896ea"
+=======
+        "lastModified": 1795761588,
+        "narHash": "sha256-ezVcMHqgm9JpcUJTp2LqhdBJ52vlvU2Xkl9SobPzJFk=",
+        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1131287.78cc855faf43/nixexprs.tar.xz?lastModified=1795761588&rev=78cc855faf4382e44b781c23bf9f456b924ef0e2"
+>>>>>>> dee525f (expose nurl-channel as system modules)
       },
       "original": {
         "type": "tarball",
@@ -135,11 +143,19 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
+<<<<<<< HEAD
         "lastModified": 1795966991,
         "narHash": "sha256-ffjaU+cPKz0tHGtGQU9LTTr6LfE8NeFzGt2qdOyHUaw=",
         "owner": "MadMcCrow",
         "repo": "pastry",
         "rev": "a8e9ef27b022998ccd2cd41f42ac0ae109e814f0",
+=======
+        "lastModified": 1795902714,
+        "narHash": "sha256-hL0Lwz6iuFbI5udAX1hrp/LfAiy60dMpjvC+mwQ2HdA=",
+        "owner": "MadMcCrow",
+        "repo": "pastry",
+        "rev": "a2f84bec50edfe3535fffd565a5667702dec4f7e",
+>>>>>>> dee525f (expose nurl-channel as system modules)
         "type": "github"
       },
       "original": {
