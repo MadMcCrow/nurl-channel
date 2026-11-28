@@ -4,13 +4,14 @@ mod content;
 mod entry;
 mod pin;
 
-use crate::write_atomic;
 use eyre::{Result, WrapErr, eyre};
 use std::{
     fs,
     path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
+
+use crate::{write_atomic, timestamp};
+use crate::output::Output;
 
 use content::Content;
 pub use entry::Entry;
@@ -29,13 +30,12 @@ fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
     }
 }
 
-/// generate a string to describe time of update/notify
-fn timestamp() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("Error getting system time")
-        .as_secs()
+/// write the file
+fn save_content(content : &Content, path : &PathBuf) -> Result<()> {
+    let text = serde_json::to_string_pretty(content)?;
+    write_atomic(&path, &text).wrap_err_with(|| format!("writing {}", path.display()))
 }
+
 
 /// a representation of a file that contains Sources
 pub struct Manifest {
@@ -82,40 +82,38 @@ impl Manifest {
         self.content.find(name)
     }
 
-    /// write the file
-    pub fn save(&self) -> Result<()> {
-        let text = serde_json::to_string_pretty(&self.content)?;
-        write_atomic(&self.path, &text).wrap_err_with(|| format!("writing {}", self.path.display()))
-    }
 
     /// newly fetched pin
-    pub fn update(&mut self, name: &str, fetched: Option<String>) -> Result<()> {
-        let entry = self.content.find_mut(name)?;
-        entry.fetched = fetched;
-        entry.last_updated = timestamp();
-        self.save()?;
-        Ok(())
+    pub fn update(&mut self, name: &str, revision: Option<String>) -> Result<&Entry> {
+        {
+            let entry = self.content.find_mut(name)?;
+            entry.update(&revision, revision.is_some())?;
+        }
+        save_content(&self.content, &self.path)?;
+        self.content.find(name).wrap_err("updating failed : cannot retrieve {name}")
     }
 
     /// make sure it has been notified
     pub fn notified(&mut self, name: &str) -> Result<()> {
         let entry = self.content.find_mut(name)?;
         entry.last_notified = timestamp();
-        self.save()?;
+        save_content(&self.content, &self.path)?;
         Ok(())
     }
 
     /// add a new source. fails if the name is taken
     pub fn add(&mut self, name: &str, entry: impl Into<Entry>) -> Result<()> {
-        self.content.insert(name, entry.into())?;
-        self.save()?;
+        let entry : Entry = entry.into();
+        self.content.insert(name, entry.clone())?;
+        save_content(&self.content, &self.path)?;
+        entry.write()?;
         Ok(())
     }
 
     /// remove a source. fails if the name doesn't exist. return previous result
     pub fn remove(&mut self, name: &str) -> Result<()> {
         self.content.remove(name)?;
-        self.save()?;
+        save_content(&self.content, &self.path)?;
         Ok(())
     }
 

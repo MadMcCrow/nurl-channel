@@ -1,5 +1,8 @@
 //! main functions for operations
 
+// see manifest::Content
+// #![feature(map_try_insert)]
+
 mod app;
 mod manifest;
 mod sources;
@@ -8,19 +11,27 @@ mod output;
 use std::{
     fs,
     path::{Path, PathBuf},
+    time::{UNIX_EPOCH, SystemTime},
 };
-
 use eyre::{Result, eyre};
 
 use crate::{
     app::{Outcome, Status},
     manifest::{Entry, Manifest, Pin},
     sources::Source,
-    output::source_output,
 };
 
 // re-export the app
 pub use crate::app::App;
+
+
+/// generate a string to describe time of update/notify
+pub fn timestamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("Error getting system time")
+        .as_secs()
+}
 
 /// write in two steps : first write a temp file and then swap
 pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
@@ -46,21 +57,9 @@ pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
 
 /// update a single pin
 pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
-    let entry = manifest.find(name)?;
-    let latest = entry.source.latest()?;
-    let output = &entry.output;
-    // skip when nothing changed and the file exists
-    if entry.fetched.as_deref() == Some(latest.as_str()) && output.exists() {
-        return Ok(Outcome::NoChange);
-    }
-    // otherwise call nurl, write
-    // TODO : create an output class
-    let expression = source_output(&entry.source, &latest)?;
-    write_atomic(&output, &expression)?;
-
-    // update the entry
-    manifest.update(name, Some(latest.clone()))?;
-    Ok(Outcome::Updated(latest))
+    let entry = manifest.update(name, None /* no forced revision */)?;
+    let new_ref = entry.fetched.as_ref().expect("failed to update entry revision");
+    Ok(Outcome::Updated(new_ref.to_string()))
 }
 
 /// add a new source to the state file. creates the directory and file if needed.

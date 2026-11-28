@@ -15,16 +15,15 @@ pub struct Channel {
 }
 
 impl Source for Channel {
-    /// Follow the redirections and return the final url.
+    /// Follow the redirections and return the final url
     fn latest(&self) -> Result<String> {
         let response = ureq::head(&self.url).call()?;
         Ok(response.get_uri().to_string())
     }
 
-    /// `nurl` picks fetchzip for archives.
-    /// We give it the resolved url, so the result is pinned.
-    fn nurl_args(&self, latest: &str) -> Vec<String> {
-        vec![latest.to_owned()]
+    /// `nurl` will pick fetchzip
+    fn nurl_args(&self, rev: &str) -> Vec<String> {
+        vec![rev.to_owned()]
     }
 
     /// default name of the channel is either

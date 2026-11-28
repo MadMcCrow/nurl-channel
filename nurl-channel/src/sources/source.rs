@@ -9,7 +9,7 @@ pub trait Source {
     fn latest(&self) -> Result<String>;
 
     /// Arguments for `nurl` that fetch the version `latest`
-    fn nurl_args(&self, latest: &str) -> Vec<String>;
+    fn nurl_args(&self, rev: &str) -> Vec<String>;
 
     /// produce a name for the source
     fn name(&self) -> &str;

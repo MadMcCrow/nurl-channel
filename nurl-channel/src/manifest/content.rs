@@ -1,9 +1,11 @@
 //! the content of the manifest file
 
-use crate::manifest::Entry;
+use std::collections::BTreeMap;
+
 use eyre::{Result, WrapErr, eyre};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+
+use crate::manifest::Entry;
 
 /// The manifest content
 #[derive(Debug, Serialize, Deserialize)]
@@ -47,12 +49,15 @@ impl Content {
             .ok_or_else(|| eyre::eyre!("could not remove entry {name}"))
     }
 
-    pub fn insert(&mut self, name: &str, entry: Entry) -> Result<()> {
+    pub fn insert(&mut self, name: &str, entry: Entry) -> Result<&Entry> {
+        // we could use experimental try_insert
+        // https://doc.rust-lang.org/std/collections/struct.BTreeMap.html#method.try_insert
         if self.map.contains_key(name) {
             return Err(eyre!("entry {name} already exists"));
         }
         self.map.insert(name.to_owned(), entry);
-        Ok(())
+        let inserted = self.map.get(name);
+        inserted.ok_or(eyre!("failed to retrieve {name}"))
     }
 
     /// find an entry

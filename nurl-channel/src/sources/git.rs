@@ -29,8 +29,8 @@ impl Source for Git {
         Ok(rev)
     }
 
-    fn nurl_args(&self, latest: &str) -> Vec<String> {
-        vec![self.url.clone(), latest.to_owned()]
+    fn nurl_args(&self, rev: &str) -> Vec<String> {
+        vec![self.url.clone(), rev.to_owned()]
     }
 
     fn name(&self) -> &str {
