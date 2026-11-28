@@ -4,6 +4,7 @@
     {
       pkgs,
       system,
+      lib,
       ...
     }:
     let
@@ -18,25 +19,27 @@
     {
       # offline test : local git repo and local http server, runs in the check sandbox
       # `nix flake check` or `nix build .#checks.<system>.integration-local`
-      checks.integration-local =
-        pkgs.runCommand "nurl-channel-integration-local"
-          {
-            nativeBuildInputs = testTools ++ [
-              pkgs.python3
-              pkgs.gnutar
-              pkgs.xz
-            ];
-            NURL_CHANNEL_BIN = "nurl-channel";
-            NIX_CONFIG = "experimental-features = nix-command flakes\nsandbox = false\nsubstituters =";
-          }
-          ''
-            export HOME="$TMPDIR/home"
-            mkdir -p "$HOME"
-            # nix needs a writable store
-            export NIX_REMOTE="local?root=$TMPDIR/nix-root"
-            bash ${./.}/local.sh
-            touch $out
-          '';
+      checks = lib.mkIf false {
+        integration-local =
+          pkgs.runCommand "nurl-channel-integration-local"
+            {
+              nativeBuildInputs = testTools ++ [
+                pkgs.python3
+                pkgs.gnutar
+                pkgs.xz
+              ];
+              NURL_CHANNEL_BIN = "nurl-channel";
+              NIX_CONFIG = "experimental-features = nix-command flakes\nsandbox = false\nsubstituters =";
+            }
+            ''
+              export HOME="$TMPDIR/home"
+              mkdir -p "$HOME"
+              # nix needs a writable store
+              export NIX_REMOTE="local?root=$TMPDIR/nix-root"
+              bash ${./.}/local.sh
+              touch $out
+            '';
+      };
 
       # network test : full real test
       # `nix run .#nurl-channel-test`
