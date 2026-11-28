@@ -16,7 +16,8 @@ Commands:
 Options:
   * `-d, --target-dir <TARGET_DIR>`  export directory (defaults to `NURL_CHANNEL_DIR`, then the current directory)
   * `-c, --manifest <MANIFEST>`      manifest file, defaults to `sources.json` inside the export directory (defaults to `NURL_CHANNEL_MANIFEST`)
-* `--no-warn-oprhans`      disable the warnings about superfluous `.nix` files in the target directory (defaults to `NURL_CHANNEL_NO_WARN_ORPHANS`)
+  * `--no-warn-oprhans`      disable the warnings about superfluous `.nix` files in the target directory (defaults to `NURL_CHANNEL_NO_WARN_ORPHANS`)
+  * `--only-builtins`  write `builtins.<fetcher>` expressions instead of nixpkgs fetchers (defaults to `NURL_CHANNEL_ONLY_BUILTINS`)
   * `-V, --version`                  Print version
 
 ## pinning manifest
