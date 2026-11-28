@@ -5,15 +5,15 @@
 
 mod app;
 mod manifest;
-mod sources;
 mod output;
+mod sources;
 
+use eyre::{Result, eyre};
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{UNIX_EPOCH, SystemTime},
+    time::{SystemTime, UNIX_EPOCH},
 };
-use eyre::{Result, eyre};
 
 use crate::{
     app::{Outcome, Status},
@@ -23,7 +23,6 @@ use crate::{
 
 // re-export the app
 pub use crate::app::App;
-
 
 /// generate a string to describe time of update/notify
 pub fn timestamp() -> u64 {
@@ -58,7 +57,10 @@ pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
 /// update a single pin
 pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
     let entry = manifest.update(name, None /* no forced revision */)?;
-    let new_ref = entry.fetched.as_ref().expect("failed to update entry revision");
+    let new_ref = entry
+        .fetched
+        .as_ref()
+        .expect("failed to update entry revision");
     Ok(Outcome::Updated(new_ref.to_string()))
 }
 

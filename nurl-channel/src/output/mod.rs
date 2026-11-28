@@ -1,14 +1,11 @@
 //! trait to write to a nix expression
 
+use crate::{sources::Source, write_atomic};
 use std::path::PathBuf;
-use crate::{ write_atomic, sources::Source};
 
 /// wrap a text in a nix function.
-fn wrap_nix_function(fetcher : String ) -> String {
-    format!(
-        "{{pkgs,...}} :\nwith pkgs;\n{}",
-        fetcher
-    )
+fn wrap_nix_function(fetcher: String) -> String {
+    format!("{{pkgs,...}} :\nwith pkgs;\n{}", fetcher)
 }
 
 use eyre::Result;
@@ -18,7 +15,6 @@ use fetch::fetch_expression;
 
 /// A type we can export.
 pub trait Output {
-
     /// get the revision to output
     fn revision(&self) -> Result<String>;
 

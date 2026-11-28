@@ -1,16 +1,20 @@
 # Flake-parts modules for adding nurl-channel as a nixOS Module
-{ self, ... }:
+{
+  self,
+  lib,
+  ...
+}:
 let
-args = {
-  inherit self;
-};
-in {
-  flake.nixosModules = {
-    default = _: {
-      imports = [(lib.modules.importApply ./linux args)];
+  args = {
+    inherit self;
+    name = "nurl-channel";
   };
-  flake.darwinModules = {
-    default = _: {
-       imports = [(lib.modules.importApply ./darwin args)];
+in
+{
+  flake.nixosModules.default = _: {
+    imports = [ (lib.modules.importApply ./nixos.nix args) ];
+  };
+  flake.darwinModules.default = _: {
+    imports = [ (lib.modules.importApply ./darwin.nix args) ];
   };
 }

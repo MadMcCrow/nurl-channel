@@ -5,13 +5,10 @@ mod entry;
 mod pin;
 
 use eyre::{Result, WrapErr, eyre};
-use std::{
-    fs,
-    path::PathBuf,
-};
+use std::{fs, path::PathBuf};
 
-use crate::{write_atomic, timestamp};
 use crate::output::Output;
+use crate::{timestamp, write_atomic};
 
 use content::Content;
 pub use entry::Entry;
@@ -31,11 +28,10 @@ fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
 }
 
 /// write the file
-fn save_content(content : &Content, path : &PathBuf) -> Result<()> {
+fn save_content(content: &Content, path: &PathBuf) -> Result<()> {
     let text = serde_json::to_string_pretty(content)?;
     write_atomic(&path, &text).wrap_err_with(|| format!("writing {}", path.display()))
 }
-
 
 /// a representation of a file that contains Sources
 pub struct Manifest {
@@ -82,7 +78,6 @@ impl Manifest {
         self.content.find(name)
     }
 
-
     /// newly fetched pin
     pub fn update(&mut self, name: &str, revision: Option<String>) -> Result<&Entry> {
         {
@@ -90,7 +85,9 @@ impl Manifest {
             entry.update(&revision, revision.is_some())?;
         }
         save_content(&self.content, &self.path)?;
-        self.content.find(name).wrap_err("updating failed : cannot retrieve {name}")
+        self.content
+            .find(name)
+            .wrap_err("updating failed : cannot retrieve {name}")
     }
 
     /// make sure it has been notified
@@ -103,7 +100,7 @@ impl Manifest {
 
     /// add a new source. fails if the name is taken
     pub fn add(&mut self, name: &str, entry: impl Into<Entry>) -> Result<()> {
-        let entry : Entry = entry.into();
+        let entry: Entry = entry.into();
         self.content.insert(name, entry.clone())?;
         save_content(&self.content, &self.path)?;
         entry.write()?;
