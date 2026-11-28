@@ -18,6 +18,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
+
+  # add our cache as substituters
+  nixConfig = {
+      extra-substituters = [ "https://nurl-channel.cachix.org" ];
+      extra-trusted-public-keys = [
+        "nurl-channel.cachix.org-1:hua1MjzFYZh1NSefBTW5ccH+bmTylwcTG1b4qxUPdUs="
+      ];
+    };
+
   outputs =
     inputs@{
       pastry,
