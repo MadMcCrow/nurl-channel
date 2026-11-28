@@ -20,7 +20,7 @@ pub struct Cli {
 
 #[derive(Clone, Subcommand)]
 pub enum Command {
-    /// add a new source (run `update` to fetch it)
+    /// add a new source
     Add {
         /// name of the source
         name: String,
