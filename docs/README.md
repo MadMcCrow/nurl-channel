@@ -4,7 +4,11 @@
 
 nurl-channel is a pinning tool built around nurl that focuses on simplicity, written in Rust. It also aims at providing a sane way to provide a nixpkgs source for the `system` nixOS installation path (available since nixOS 26.05).
 
+<<<<<<< HEAD
 ## usage
+=======
+## usage 
+>>>>>>> 2eb7905 (dev : WIP nixOS module)
 you can run it by using `nix run github:MadMcCrow/nurl-channel -- [OPTIONS] <COMMAND>`
 
 Commands:
@@ -14,6 +18,7 @@ Commands:
  * `help`    print the help message
 
 Options:
+<<<<<<< HEAD
   * `-d, --target-dir <TARGET_DIR>`  export directory (defaults to `NURL_CHANNEL_DIR`, then the current directory)
   * `-c, --manifest <MANIFEST>`      manifest file, defaults to `sources.json` inside the export directory (defaults to `NURL_CHANNEL_MANIFEST`)
 * `--no-warn-oprhans`      disable the warnings about superfluous `.nix` files in the target directory (defaults to `NURL_CHANNEL_NO_WARN_ORPHANS`)
@@ -35,6 +40,12 @@ here's how you can write it by hand :
 Then run `nurl-channel update`. Each source writes `<name>.nix` next to the manifest. you can change that behaviour by adding an `output` field to the sources.
 
 As a safety the `.nix` files in the export directory that do not belong to any source are reported by `check` and `update` as `possibly orphaned input found`. Nothing is deleted automatically.
+=======
+  * `-d, --target-dir <TARGET_DIR>`  export directory ( defaults to `NURL_CHANNEL_DIR`)
+  * `-c, --manifest <MANIFEST>`     manifest, default to "manifest.json" inside the export directory ( defaults to `NURL_CHANNEL_MANIFEST`)
+  * `-V, --version`                  Print version
+
+>>>>>>> 2eb7905 (dev : WIP nixOS module)
 
 ## substituters
 cached on cachix for x86_64-linux and MacOS
@@ -43,4 +54,8 @@ cached on cachix for x86_64-linux and MacOS
 we provide a nixOS module that automatically adds the substituter and a few helper functions
 
 ## License and contribution
+<<<<<<< HEAD
 [Licensed under MIT](./LICENSE.md). Feel free to contribute through issues. Avoid purely LLM-generated contribution without any regard for the code design or the person making this app. try to be human.
+=======
+[Licenced under MIT](./LICENSE.MD). Feel free to contribute through issues. Avoid purely LLM-generated contribution without any regard for the code design or the person making this app. try to be human.
+>>>>>>> 2eb7905 (dev : WIP nixOS module)
