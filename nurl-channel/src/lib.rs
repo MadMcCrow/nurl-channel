@@ -5,15 +5,16 @@
 
 mod app;
 mod manifest;
-mod sources;
 mod output;
+mod sources;
 
+use eyre::{Result, eyre};
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
-    time::{UNIX_EPOCH, SystemTime},
+    time::{SystemTime, UNIX_EPOCH},
 };
-use eyre::{Result, eyre};
 
 use crate::{
     app::{Outcome, Status},
@@ -23,7 +24,6 @@ use crate::{
 
 // re-export the app
 pub use crate::app::App;
-
 
 /// generate a string to describe time of update/notify
 pub fn timestamp() -> u64 {
@@ -43,6 +43,25 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
     Ok(())
 }
 
+/// `.nix` files in `dir` that no source of the manifest writes to
+pub fn find_orphans(manifest: &Manifest, dir: &Path) -> Result<Vec<PathBuf>> {
+    let known: HashSet<PathBuf> = manifest
+        .outputs()
+        .iter()
+        .filter_map(|p| fs::canonicalize(p).ok())
+        .collect();
+    let mut orphans = Vec::new();
+    for item in fs::read_dir(dir)? {
+        let path = item?.path();
+        let is_nix = path.extension().is_some_and(|e| e == "nix");
+        if is_nix && fs::canonicalize(&path).is_ok_and(|p| !known.contains(&p)) {
+            orphans.push(path);
+        }
+    }
+    orphans.sort();
+    Ok(orphans)
+}
+
 /// Check that a pin has an update
 pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
     let entry = manifest.find(name)?;
@@ -58,7 +77,10 @@ pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
 /// update a single pin
 pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
     let entry = manifest.update(name, None /* no forced revision */)?;
-    let new_ref = entry.fetched.as_ref().expect("failed to update entry revision");
+    let new_ref = entry
+        .fetched
+        .as_ref()
+        .expect("failed to update entry revision");
     Ok(Outcome::Updated(new_ref.to_string()))
 }
 

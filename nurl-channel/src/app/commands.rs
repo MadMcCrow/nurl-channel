@@ -10,9 +10,13 @@ pub struct Cli {
     #[arg(short = 'd', long, env = "NURL_CHANNEL_DIR", default_value=None)]
     pub target_dir: Option<PathBuf>,
 
-    /// manifest, default to "manifest.json" inside the export directory
+    /// manifest, default to "sources.json" inside the export directory
     #[arg(short = 'c', long, env = "NURL_CHANNEL_MANIFEST", default_value=None)]
     pub manifest: Option<PathBuf>,
+
+    /// do not warn about possibly orphaned `.nix` files
+    #[arg(long = "no-warn-orphans", env = "NURL_CHANNEL_NO_WARN_ORPHANS")]
+    pub no_warn_orphans: bool,
 
     #[command(subcommand)]
     pub command: Command,
@@ -20,7 +24,7 @@ pub struct Cli {
 
 #[derive(Clone, Subcommand)]
 pub enum Command {
-    /// add a new source (run `update` to fetch it)
+    /// add a new source
     Add {
         /// name of the source
         name: String,

@@ -1,15 +1,13 @@
 //! an entry in the manifest file
 
-
+use eyre::Result;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use eyre::Result;
 
 use crate::manifest::Pin;
+use crate::output::Output;
 use crate::sources::Source;
 use crate::timestamp;
-use crate::output::Output;
-
 
 /// One entry of the sources file
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,7 +36,7 @@ impl Entry {
             source: source.clone(),
             fetched: match rev {
                 Ok(x) => Some(x),
-                _ => None
+                _ => None,
             },
             last_updated: timestamp(), //UNIX_EPOCH -> 1/1/70 -> just like the nix store
             last_notified: 0,
@@ -47,13 +45,13 @@ impl Entry {
                 None => {
                     let filename = source.name();
                     PathBuf::from(format!("{filename}.nix"))
-                },
+                }
             },
         }
     }
 
     /// return true if updated, false otherwise, error if encountered a problem
-    pub fn update(&mut self, rev : &Option<String>, force : bool) -> Result<bool> {
+    pub fn update(&mut self, rev: &Option<String>, force: bool) -> Result<bool> {
         // get new revision
         let new_rev = match rev {
             None => Some(self.source.latest()?),
@@ -61,10 +59,10 @@ impl Entry {
         };
         // handle non forced case
         if !force {
-          // skip when nothing changed and the file exists
-          if self.fetched == new_rev && self.output.exists() {
-              return Ok(false);
-          }
+            // skip when nothing changed and the file exists
+            if self.fetched == new_rev && self.output.exists() {
+                return Ok(false);
+            }
         }
         // update and write output
         self.fetched = new_rev;
@@ -76,12 +74,16 @@ impl Entry {
 
 /// Can export an entry to a sourceable file
 impl Output for Entry {
-    fn source(&self) -> &impl Source {&self.source}
+    fn source(&self) -> &impl Source {
+        &self.source
+    }
     fn revision(&self) -> Result<String> {
         match &self.fetched {
             Some(x) => Ok(x.clone()),
             None => self.source.latest(),
         }
     }
-    fn filepath(&self) -> &PathBuf { &self.output }
+    fn filepath(&self) -> &PathBuf {
+        &self.output
+    }
 }

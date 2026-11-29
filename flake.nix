@@ -21,11 +21,11 @@
 
   # add our cache as substituters
   nixConfig = {
-      extra-substituters = [ "https://nurl-channel.cachix.org" ];
-      extra-trusted-public-keys = [
-        "nurl-channel.cachix.org-1:hua1MjzFYZh1NSefBTW5ccH+bmTylwcTG1b4qxUPdUs="
-      ];
-    };
+    extra-substituters = [ "https://nurl-channel.cachix.org" ];
+    extra-trusted-public-keys = [
+      "nurl-channel.cachix.org-1:hua1MjzFYZh1NSefBTW5ccH+bmTylwcTG1b4qxUPdUs="
+    ];
+  };
 
   outputs =
     inputs@{
@@ -35,8 +35,12 @@
       ...
     }:
     pastry.lib.mkFlake inputs {
+      imports = [
+        ./tests
+        ./modules
+      ]
       # use all pastry modules
-      imports = [ ./tests ] ++ builtins.attrValues pastry.flakeModules;
+      ++ builtins.attrValues pastry.flakeModules;
       # set pastry
       pastry = {
         # format with rust
@@ -51,6 +55,8 @@
             nurl-src = inputs.nurl;
           };
         };
+        # set cache from nixConfig
+        cache.flake = ./flake.nix;
       };
     };
 }

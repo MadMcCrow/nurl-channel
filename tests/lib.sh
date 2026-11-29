@@ -47,6 +47,15 @@ expect_grep() {
   fi
 }
 
+# expect_no_grep <fixed-string> <path> : file must NOT contain the string
+expect_no_grep() {
+  if grep -qF -- "$1" "$2" 2>/dev/null; then
+    fail "$2 should not contain: $1"
+  else
+    echo "ok:   $2 does not contain $1"
+  fi
+}
+
 # finish : print summary, exit with the right code
 finish() {
   echo
