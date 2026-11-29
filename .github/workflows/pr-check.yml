@@ -1,0 +1,42 @@
+name: pr-check
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - uses: cachix/cachix-action@v16
+        with:
+          name: nurl-channel
+          # no authToken: read-only on PRs (secrets are unavailable from forks)
+      - run: nix build .#nurl-channel
+
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - uses: cachix/cachix-action@v16
+        with:
+          name: nurl-channel
+      # fails if `nix fmt` would change any file
+      - run: nix fmt -- --ci
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - uses: cachix/cachix-action@v16
+        with:
+          name: nurl-channel
+      # GitHub-hosted runners have network access
+      - run: nix run .#nurl-channel-test
