@@ -11,7 +11,7 @@ pub use enums::{Outcome, Status};
 
 use crate::manifest::{Manifest, Pin};
 use crate::sources::Source;
-use crate::{add_pin, check_pin, update_pin};
+use crate::{add_pin, check_pin, find_orphans, update_pin};
 
 /// exit code of `check --exit-code` when an update is available
 pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
@@ -28,6 +28,9 @@ pub struct App {
 
     /// task struct, borrowed from CLI
     command: Command,
+
+    /// wether to warn on orphans
+    no_warn: bool,
 }
 
 impl App {
@@ -37,6 +40,7 @@ impl App {
             target_dir,
             manifest,
             command,
+            no_warn_orphans,
         } = Cli::parse();
         // be smart : pre-fix the paths
         let target_dir = match target_dir {
@@ -55,6 +59,7 @@ impl App {
                 Command::Add { .. } => Manifest::load_or_new(manifest_path)?,
                 _ => Manifest::load(manifest_path)?,
             }),
+            no_warn: no_warn_orphans,
         };
         Ok(new_app)
     }
@@ -83,6 +88,32 @@ impl App {
         }
     }
 
+    /// warn about `.nix` files in the export directory that no source writes to
+    fn warn_orphans(&self) {
+        // skip if warnings are disabled
+        if self.no_warn {
+            return;
+        }
+        // skip if we can't find a manifest
+        let Ok(manifest) = self.try_get_manifest() else {
+            return;
+        };
+        match find_orphans(manifest, &self.target_dir) {
+            Ok(orphans) if orphans.is_empty() => {}
+            Ok(orphans) => {
+                let list: Vec<String> = orphans.iter().map(|p| p.display().to_string()).collect();
+                eprintln!(
+                    "warning: possibly orphaned input found: {}",
+                    list.join(", ")
+                );
+            }
+            Err(error) => eprintln!(
+                "warning: could not scan {}: {error}",
+                self.target_dir.display()
+            ),
+        }
+    }
+
     /// run command : check one source or all. true if everything is up to date.
     fn check(&self, name: Option<&str>) -> Result<Status> {
         let mut all_ok = true;
@@ -96,6 +127,7 @@ impl App {
                 }
             }
         }
+        self.warn_orphans();
         Ok(all_ok.into())
     }
 
@@ -115,6 +147,7 @@ impl App {
                 }
             }
         }
+        self.warn_orphans();
         Ok(ok)
     }
 

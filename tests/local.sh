@@ -59,14 +59,12 @@ run 0 add localgit git "file://$REPO" main
 run 0 add localchan channel "$CHANNEL_URL"
 expect_file "$OUT/sources.json"
 
-# --- first update ------------------------------------------------------------
-run 0 check
-run 3 check --exit-code
-run 0 update
+# --- add already fetched: up to date ------------------------------------------
 expect_file "$OUT/localgit.nix"
 expect_file "$OUT/localchan.nix"
 expect_grep "$REV1" "$OUT/localgit.nix"
 expect_grep "releases/1/nixexprs.tar.xz" "$OUT/localchan.nix"
+run 0 check
 run 0 check --exit-code
 run 0 update
 
@@ -84,8 +82,9 @@ run 1 check does-not-exist
 run 1 update does-not-exist
 run 1 add localgit git "file://$REPO" main      # duplicate name
 run 1 add "bad/name" git "file://$REPO" main    # invalid name
-# a source that cannot be fetched: add works, update reports a partial failure
-run 0 add broken git "file://$WORK/nope.git" main
-run 1 update broken
+
+# a source that cannot be fetched cannot be added, and is not recorded
+run 1 add broken git "file://$WORK/nope.git" main
+expect_no_grep '"broken"' "$OUT/sources.json"
 
 finish

@@ -5,7 +5,10 @@ mod entry;
 mod pin;
 
 use eyre::{Result, WrapErr, eyre};
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::output::Output;
 use crate::{timestamp, write_atomic};
@@ -29,8 +32,8 @@ fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
 
 /// write the file
 fn save_content(content: &Content, path: &PathBuf) -> Result<()> {
-    let text = serde_json::to_string_pretty(content)?;
-    write_atomic(&path, &text).wrap_err_with(|| format!("writing {}", path.display()))
+    let text = content.export()?;
+    write_atomic(path, &text).wrap_err_with(|| format!("writing {}", path.display()))
 }
 
 /// a representation of a file that contains Sources
@@ -66,11 +69,14 @@ impl Manifest {
             return Err(eyre!("path {} is not valid", pb.display()));
         }
         let text = fs::read_to_string(&pb)?;
-        let manifest = Self {
-            path: pb,
-            content: Content::import(text)?,
-        };
-        Ok(manifest)
+        let dir = pb.parent().map(Path::to_path_buf).unwrap_or_default();
+        let content = Content::import(&text, &dir)?;
+        Ok(Self { path: pb, content })
+    }
+
+    /// the files we write to
+    pub fn outputs(&self) -> Vec<PathBuf> {
+        self.content.outputs()
     }
 
     /// shortcut
@@ -98,13 +104,17 @@ impl Manifest {
         Ok(())
     }
 
-    /// add a new source. fails if the name is taken
+    /// add a new source. fails if the name is taken or the source cannot be fetched
+    /// the manifest is only saved once the output has been written
     pub fn add(&mut self, name: &str, entry: impl Into<Entry>) -> Result<()> {
         let entry: Entry = entry.into();
         self.content.insert(name, entry.clone())?;
-        save_content(&self.content, &self.path)?;
-        entry.write()?;
-        Ok(())
+        if let Err(error) = entry.write() {
+            // roll back the in-memory insert, nothing was saved yet
+            self.content.remove(name)?;
+            return Err(error);
+        }
+        save_content(&self.content, &self.path)
     }
 
     /// remove a source. fails if the name doesn't exist. return previous result

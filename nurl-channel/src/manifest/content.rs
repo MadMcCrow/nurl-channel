@@ -1,23 +1,55 @@
 //! the content of the manifest file
+//!
+//! On disk, two sections:
+//!  - `sources` : what the user wants (can be written by hand)
+//!  - `status`  : what was resolved (written by `update`)
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use eyre::{Result, WrapErr, eyre};
 use serde::{Deserialize, Serialize};
 
-use crate::manifest::Entry;
+use crate::manifest::{Entry, Pin};
+
+/// the hand-writable part of an entry
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Spec {
+    #[serde(flatten)]
+    source: Pin,
+    /// defaults to `<name>.nix` next to the manifest
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    output: Option<PathBuf>,
+}
+
+/// the generated part of an entry
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct State {
+    fetched: Option<String>,
+    last_updated: u64,
+    last_notified: u64,
+}
+
+/// the file layout
+#[derive(Debug, Serialize, Deserialize)]
+struct Raw {
+    #[serde(default)]
+    schema: String,
+    #[serde(default)]
+    sources: BTreeMap<String, Spec>,
+    #[serde(default)]
+    status: BTreeMap<String, State>,
+}
 
 /// The manifest content
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug)]
 pub struct Content {
     /// each entry, by name
-    /// MAYBE: define custom ser-de
-    #[serde(default)]
     map: BTreeMap<String, Entry>,
 
     /// version to use
     /// TODO : not implemented yet
-    #[serde(default)]
     schema: String,
 }
 
@@ -29,15 +61,70 @@ impl Content {
         }
     }
 
-    pub fn import(text: String) -> Result<Self> {
-        let content =
-            serde_json::from_str(&text).wrap_err_with(|| format!("error parsing {text}"))?;
-        Ok(content)
+    /// parse the file. `dir` is the manifest directory (default place of outputs)
+    pub fn import(text: &str, dir: &Path) -> Result<Self> {
+        let Raw {
+            schema,
+            sources,
+            status,
+        } = serde_json::from_str(text).wrap_err("error parsing the manifest")?;
+        let map = sources
+            .into_iter()
+            .map(|(name, spec)| {
+                let state = status.get(&name).cloned().unwrap_or_default();
+                let output = spec
+                    .output
+                    .unwrap_or_else(|| dir.join(format!("{name}.nix")));
+                let entry = Entry {
+                    source: spec.source,
+                    fetched: state.fetched,
+                    last_updated: state.last_updated,
+                    last_notified: state.last_notified,
+                    output,
+                };
+                (name, entry)
+            })
+            .collect();
+        Ok(Self { map, schema })
+    }
+
+    /// serialize to the two-section layout
+    pub fn export(&self) -> Result<String> {
+        let mut sources = BTreeMap::new();
+        let mut status = BTreeMap::new();
+        for (name, entry) in &self.map {
+            sources.insert(
+                name.clone(),
+                Spec {
+                    source: entry.source.clone(),
+                    output: Some(entry.output.clone()),
+                },
+            );
+            status.insert(
+                name.clone(),
+                State {
+                    fetched: entry.fetched.clone(),
+                    last_updated: entry.last_updated,
+                    last_notified: entry.last_notified,
+                },
+            );
+        }
+        let raw = Raw {
+            schema: self.schema.clone(),
+            sources,
+            status,
+        };
+        Ok(serde_json::to_string_pretty(&raw)?)
     }
 
     /// all the source names
     pub fn keys(&self) -> Vec<String> {
         self.map.keys().cloned().collect()
+    }
+
+    /// all the files we write to
+    pub fn outputs(&self) -> Vec<PathBuf> {
+        self.map.values().map(|e| e.output.clone()).collect()
     }
 
     pub fn remove(&mut self, name: &str) -> Result<Entry> {
@@ -50,8 +137,6 @@ impl Content {
     }
 
     pub fn insert(&mut self, name: &str, entry: Entry) -> Result<&Entry> {
-        // we could use experimental try_insert
-        // https://doc.rust-lang.org/std/collections/struct.BTreeMap.html#method.try_insert
         if self.map.contains_key(name) {
             return Err(eyre!("entry {name} already exists"));
         }

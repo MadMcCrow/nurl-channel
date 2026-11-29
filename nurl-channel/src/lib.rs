@@ -10,6 +10,7 @@ mod sources;
 
 use eyre::{Result, eyre};
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
@@ -40,6 +41,25 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
     fs::write(&tmp, format!("{}\n", text.trim_end()))?;
     fs::rename(&tmp, path)?;
     Ok(())
+}
+
+/// `.nix` files in `dir` that no source of the manifest writes to
+pub fn find_orphans(manifest: &Manifest, dir: &Path) -> Result<Vec<PathBuf>> {
+    let known: HashSet<PathBuf> = manifest
+        .outputs()
+        .iter()
+        .filter_map(|p| fs::canonicalize(p).ok())
+        .collect();
+    let mut orphans = Vec::new();
+    for item in fs::read_dir(dir)? {
+        let path = item?.path();
+        let is_nix = path.extension().is_some_and(|e| e == "nix");
+        if is_nix && fs::canonicalize(&path).is_ok_and(|p| !known.contains(&p)) {
+            orphans.push(path);
+        }
+    }
+    orphans.sort();
+    Ok(orphans)
 }
 
 /// Check that a pin has an update

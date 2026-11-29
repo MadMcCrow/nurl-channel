@@ -12,22 +12,23 @@ run 0 add nixpkgs channel https://channels.nixos.org/nixos-unstable/nixexprs.tar
 expect_file "$OUT/sources.json"
 
 # check before any update: updates must be available
+# add already fetches and writes the output: everything is up to date
 run 0 check
-run 3 check --exit-code
+run 0 check --exit-code
 run 0 check pastry
-
-# update one source: it is now up to date, the other is not
-run 0 update pastry
 expect_file "$OUT/pastry.nix"
+expect_file "$OUT/nixpkgs.nix"
+
+# update on an up-to-date source is a no-op
+run 0 update pastry
 run 0 check pastry --exit-code
-run 3 check --exit-code
 
 # update everything
 run 0 update
 expect_file "$OUT/nixpkgs.nix"
 expect_file "$OUT/sources.json"
 
-# check after update: everything up to date, second update is a no-op
+# still everything up to date
 run 0 check --exit-code
 run 0 update
 
