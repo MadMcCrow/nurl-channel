@@ -92,11 +92,19 @@
     },
     "nixpkgs": {
       "locked": {
+<<<<<<< HEAD
         "lastModified": 1795911899,
         "narHash": "sha256-SBSMjrMszjivAkz/ppocNu6AF7GIxCeLJvV/V5C1fTg=",
         "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
         "type": "tarball",
         "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1132319.e713fda5ec9f/nixexprs.tar.zst?lastModified=1795911899&rev=e713fda5ec9fad59317d86214b1ee646a11896ea"
+=======
+        "lastModified": 1795761588,
+        "narHash": "sha256-ezVcMHqgm9JpcUJTp2LqhdBJ52vlvU2Xkl9SobPzJFk=",
+        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1131287.78cc855faf43/nixexprs.tar.xz?lastModified=1795761588&rev=78cc855faf4382e44b781c23bf9f456b924ef0e2"
+>>>>>>> 540c927 (updated pins)
       },
       "original": {
         "type": "tarball",
@@ -135,11 +143,19 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
+<<<<<<< HEAD
         "lastModified": 1795966991,
         "narHash": "sha256-ffjaU+cPKz0tHGtGQU9LTTr6LfE8NeFzGt2qdOyHUaw=",
         "owner": "MadMcCrow",
         "repo": "pastry",
         "rev": "a8e9ef27b022998ccd2cd41f42ac0ae109e814f0",
+=======
+        "lastModified": 1795956646,
+        "narHash": "sha256-X4kUyS48d7EmmyRLeA44j1JbKSDKEqlPCufmKxjhy3A=",
+        "owner": "MadMcCrow",
+        "repo": "pastry",
+        "rev": "452cc572e30b7e351443e1b5b93899f91737859b",
+>>>>>>> 540c927 (updated pins)
         "type": "github"
       },
       "original": {
