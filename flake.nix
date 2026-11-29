@@ -4,7 +4,7 @@
 
   inputs = {
     # nixpkgs
-    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
     # our bootstrap
     pastry = {
       url = "github:MadMcCrow/pastry";
