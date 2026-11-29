@@ -9,13 +9,12 @@ use std::path::{Path, PathBuf};
 
 use eyre::{Result, WrapErr, eyre};
 use serde::{Deserialize, Serialize};
-
-use crate::output::Output;
 use serde_json::Value;
 
 use crate::manifest::format::Format;
 use crate::manifest::schema::{SCHEMA_VERSION, migrate};
 use crate::manifest::{Entry, Pin};
+use crate::output::Output;
 
 /// the hand-writable part of an entry
 #[derive(Debug, Clone, Serialize, Deserialize)]
