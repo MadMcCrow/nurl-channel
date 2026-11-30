@@ -14,7 +14,7 @@
     crane.url = "github:ipetkov/crane";
     # our nurl-lib fork
     nurl = {
-      url = "github:MadMcCrow/nurl/nurl-lib";
+      url = "github:MadMcCrow/nurl";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
