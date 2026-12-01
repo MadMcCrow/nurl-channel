@@ -14,9 +14,9 @@ use std::{
 
 use crate::{timestamp, write_atomic};
 
-use format::Format;
 use content::Content;
 pub use entry::Entry;
+use format::Format;
 pub use pin::Pin;
 
 /// default name of the manifest file

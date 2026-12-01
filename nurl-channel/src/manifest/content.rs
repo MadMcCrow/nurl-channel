@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::output::Output;
 use serde_json::Value;
 
-use crate::manifest::schema::{SCHEMA_VERSION, migrate};
 use crate::manifest::format::Format;
+use crate::manifest::schema::{SCHEMA_VERSION, migrate};
 use crate::manifest::{Entry, Pin};
 
 /// the hand-writable part of an entry
