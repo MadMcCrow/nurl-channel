@@ -10,7 +10,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::output::Output;
 use crate::{timestamp, write_atomic};
 
 use content::Content;

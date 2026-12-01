@@ -20,6 +20,7 @@ use crate::{
     app::{Outcome, Status},
     manifest::{Entry, Manifest, Pin},
     sources::Source,
+    output::Output,
 };
 
 // re-export the app
@@ -89,7 +90,7 @@ pub fn add_pin(
     manifest: &mut Manifest,
     name: &str,
     source: Pin,
-    output: impl Into<PathBuf>,
+    output: impl Into<Output>,
 ) -> Result<()> {
     // the name becomes a file name
     let valid = !name.is_empty()

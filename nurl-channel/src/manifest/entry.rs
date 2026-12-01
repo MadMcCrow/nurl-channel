@@ -25,12 +25,12 @@ pub struct Entry {
     pub last_notified: u64,
     // where the file is saved
     #[serde(default)]
-    pub output: PathBuf,
+    pub output: Output,
 }
 
 impl Entry {
     /// CTR
-    pub fn new(source: Pin, output: Option<PathBuf>) -> Self {
+    pub fn new(source: Pin, output: Option<impl Into<Output>>) -> Self {
         let rev = source.latest();
         Self {
             source: source.clone(),
@@ -38,13 +38,13 @@ impl Entry {
                 Ok(x) => Some(x),
                 _ => None,
             },
-            last_updated: timestamp(), //UNIX_EPOCH -> 1/1/70 -> just like the nix store
-            last_notified: 0,
+            last_updated: timestamp(), // right when creating it
+            last_notified: 0, //UNIX_EPOCH -> 1/1/70 -> just like the nix store
             output: match output {
-                Some(x) => x,
+                Some(x) => x.into(),
                 None => {
                     let filename = source.name();
-                    PathBuf::from(format!("{filename}.nix"))
+                    Output::new_default(PathBuf::from(format!("{filename}.nix")))
                 }
             },
         }
@@ -70,20 +70,9 @@ impl Entry {
         self.write()?;
         Ok(true)
     }
-}
 
-/// Can export an entry to a sourceable file
-impl Output for Entry {
-    fn source(&self) -> &impl Source {
-        &self.source
-    }
-    fn revision(&self) -> Result<String> {
-        match &self.fetched {
-            Some(x) => Ok(x.clone()),
-            None => self.source.latest(),
-        }
-    }
-    fn filepath(&self) -> &PathBuf {
-        &self.output
+    /// write the entry output, as is
+    pub fn write(&self) -> Result<()> {
+        self.output.write(&self.source, self.fetched.as_deref().unwrap_or(""))
     }
 }
