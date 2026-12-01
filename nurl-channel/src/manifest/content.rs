@@ -10,8 +10,12 @@ use std::path::{Path, PathBuf};
 use eyre::{Result, WrapErr, eyre};
 use serde::{Deserialize, Serialize};
 
-use crate::manifest::{Entry, Pin};
 use crate::output::Output;
+use serde_json::Value;
+
+use crate::manifest::schema::{SCHEMA_VERSION, migrate};
+use crate::manifest::format::Format;
+use crate::manifest::{Entry, Pin};
 
 /// the hand-writable part of an entry
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,7 +40,7 @@ struct State {
 #[derive(Debug, Serialize, Deserialize)]
 struct Raw {
     #[serde(default)]
-    schema: String,
+    schema: u32,
     #[serde(default)]
     sources: BTreeMap<String, Spec>,
     #[serde(default)]
@@ -50,25 +54,28 @@ pub struct Content {
     map: BTreeMap<String, Entry>,
 
     /// version to use
-    /// TODO : not implemented yet
-    schema: String,
+    schema: u32,
 }
 
 impl Content {
     pub fn new() -> Self {
         Self {
             map: BTreeMap::new(),
-            schema: String::from("0."), // TODO : have real schema matching
+            schema: SCHEMA_VERSION,
         }
     }
 
     /// parse the file. `dir` is the manifest directory (default place of outputs)
-    pub fn import(text: &str, dir: &Path) -> Result<Self> {
+    /// returns true if the content was migrated and must be saved
+    pub fn import(text: &str, dir: &Path, format: &Format) -> Result<(Self, bool)> {
+        let mut value: Value = format.parse(text).wrap_err("error parsing the manifest")?;
+        let migrated = migrate(&mut value)?;
         let Raw {
             schema,
             sources,
             status,
-        } = serde_json::from_str(text).wrap_err("error parsing the manifest")?;
+        } = serde_json::from_value(value).wrap_err("error reading the manifest")?;
+
         let map = sources
             .into_iter()
             .map(|(name, spec)| {
@@ -86,7 +93,7 @@ impl Content {
                 (name, entry)
             })
             .collect();
-        Ok(Self { map, schema })
+        Ok((Self { map, schema }, migrated))
     }
 
     /// serialize to the two-section layout

@@ -19,8 +19,8 @@ use std::{
 use crate::{
     app::{Outcome, Status},
     manifest::{Entry, Manifest, Pin},
-    sources::Source,
     output::Output,
+    sources::Source,
 };
 
 // re-export the app

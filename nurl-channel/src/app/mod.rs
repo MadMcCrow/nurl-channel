@@ -10,8 +10,8 @@ pub use commands::{AddSource, Cli, Command};
 pub use enums::{Outcome, Status};
 
 use crate::manifest::{Manifest, Pin};
-use crate::sources::Source;
 use crate::output::Output;
+use crate::sources::Source;
 use crate::{add_pin, check_pin, find_orphans, update_pin};
 
 /// exit code of `check --exit-code` when an update is available
@@ -161,9 +161,9 @@ impl App {
     ) -> Result<()> {
         let source = pin.into().clone();
         let name = name.unwrap_or(source.name());
-        let out = output
-            .map(Into::into)
-            .unwrap_or(Output::new_default(self.target_dir.join(format!("{name}.nix"))));
+        let out = output.map(Into::into).unwrap_or(Output::new_default(
+            self.target_dir.join(format!("{name}.nix")),
+        ));
         // mutable borrow happens last :
         let manifest = self.try_get_manifest_mut()?;
         add_pin(manifest, name, source.clone(), out)

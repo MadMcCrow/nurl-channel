@@ -39,7 +39,7 @@ impl Entry {
                 _ => None,
             },
             last_updated: timestamp(), // right when creating it
-            last_notified: 0, //UNIX_EPOCH -> 1/1/70 -> just like the nix store
+            last_notified: 0,          //UNIX_EPOCH -> 1/1/70 -> just like the nix store
             output: match output {
                 Some(x) => x.into(),
                 None => {
@@ -73,6 +73,7 @@ impl Entry {
 
     /// write the entry output, as is
     pub fn write(&self) -> Result<()> {
-        self.output.write(&self.source, self.fetched.as_deref().unwrap_or(""))
+        self.output
+            .write(&self.source, self.fetched.as_deref().unwrap_or(""))
     }
 }

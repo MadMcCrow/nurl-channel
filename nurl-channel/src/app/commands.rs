@@ -34,7 +34,11 @@ pub enum Command {
         /// default to <name>.nix
         output: Option<PathBuf>,
         /// write builtins.<fetcher> expressions instead of nixpkgs fetchers
-        #[arg(short ='b', long = "only-builtins", env = "NURL_CHANNEL_ONLY_BUILTINS")]
+        #[arg(
+            short = 'b',
+            long = "only-builtins",
+            env = "NURL_CHANNEL_ONLY_BUILTINS"
+        )]
         only_builtins: bool,
     },
     /// show which sources have a new version
