@@ -754,7 +754,7 @@ checksum = "521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441"
 [[package]]
 name = "nurl"
 version = "0.4.1"
-source = "git+https://github.com/MadMcCrow/nurl?branch=nurl-lib#f22d792429a388898d3a5024b6b1cc83d8df84a1"
+source = "git+https://github.com/MadMcCrow/nurl?branch=main#57e003f4f10ef6e6d3437be96379e64ef14d5d56"
 dependencies = [
  "bstr",
  "clap",

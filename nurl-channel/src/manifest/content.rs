@@ -11,6 +11,7 @@ use eyre::{Result, WrapErr, eyre};
 use serde::{Deserialize, Serialize};
 
 use crate::manifest::{Entry, Pin};
+use crate::output::Output;
 
 /// the hand-writable part of an entry
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,8 +19,8 @@ struct Spec {
     #[serde(flatten)]
     source: Pin,
     /// defaults to `<name>.nix` next to the manifest
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    output: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output: Option<Output>,
 }
 
 /// the generated part of an entry
@@ -74,7 +75,7 @@ impl Content {
                 let state = status.get(&name).cloned().unwrap_or_default();
                 let output = spec
                     .output
-                    .unwrap_or_else(|| dir.join(format!("{name}.nix")));
+                    .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
                 let entry = Entry {
                     source: spec.source,
                     fetched: state.fetched,
@@ -124,7 +125,10 @@ impl Content {
 
     /// all the files we write to
     pub fn outputs(&self) -> Vec<PathBuf> {
-        self.map.values().map(|e| e.output.clone()).collect()
+        self.map
+            .values()
+            .map(|e| <Output as Into<PathBuf>>::into(e.output.clone()))
+            .collect()
     }
 
     pub fn remove(&mut self, name: &str) -> Result<Entry> {

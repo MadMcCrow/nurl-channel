@@ -11,6 +11,7 @@ pub use enums::{Outcome, Status};
 
 use crate::manifest::{Manifest, Pin};
 use crate::sources::Source;
+use crate::output::Output;
 use crate::{add_pin, check_pin, find_orphans, update_pin};
 
 /// exit code of `check --exit-code` when an update is available
@@ -156,16 +157,16 @@ impl App {
         &mut self,
         name: Option<&str>,
         pin: impl Into<Pin>,
-        output: Option<impl Into<PathBuf>>,
+        output: Option<impl Into<Output>>,
     ) -> Result<()> {
         let source = pin.into().clone();
         let name = name.unwrap_or(source.name());
-        let output: PathBuf = output
+        let out = output
             .map(Into::into)
-            .unwrap_or(self.target_dir.join(format!("{name}.nix")));
+            .unwrap_or(Output::new_default(self.target_dir.join(format!("{name}.nix"))));
         // mutable borrow happens last :
         let manifest = self.try_get_manifest_mut()?;
-        add_pin(manifest, name, source.clone(), output)
+        add_pin(manifest, name, source.clone(), out)
     }
 
     // run command ()
@@ -175,8 +176,10 @@ impl App {
                 ref name,
                 ref source,
                 ref output,
+                ref only_builtins,
             } => {
-                self.add(Some(&name.clone()), source.clone(), output.clone())?;
+                let output = output.clone().map(|x| Output::new(x, *only_builtins));
+                self.add(Some(&name.clone()), source.clone(), output)?;
                 Ok(ExitCode::SUCCESS)
             }
             Command::Check {
