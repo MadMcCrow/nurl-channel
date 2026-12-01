@@ -2,7 +2,9 @@
 
 mod content;
 mod entry;
+mod format;
 mod pin;
+mod schema;
 
 use eyre::{Result, WrapErr, eyre};
 use std::{
@@ -12,6 +14,7 @@ use std::{
 
 use crate::{timestamp, write_atomic};
 
+use format::Format;
 use content::Content;
 pub use entry::Entry;
 pub use pin::Pin;
@@ -67,9 +70,17 @@ impl Manifest {
         if !pb.exists() {
             return Err(eyre!("path {} is not valid", pb.display()));
         }
+        let format = Format::from_path(&pb)?;
         let text = fs::read_to_string(&pb)?;
         let dir = pb.parent().map(Path::to_path_buf).unwrap_or_default();
-        let content = Content::import(&text, &dir)?;
+        let (content, migrated) = Content::import(&text, &dir, &format)?;
+        if migrated {
+            // if we wanted to keep the old file without migrating it :
+            // let mut bak = pb.as_os_str().to_owned();
+            // bak.push(".bak");
+            // fs::copy(&pb, PathBuf::from(bak))?;
+            save_content(&content, &pb)?;
+        }
         Ok(Self { path: pb, content })
     }
 
