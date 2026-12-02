@@ -44,6 +44,8 @@ let
       libgit2
       zlib
     ];
+    # try to build without location details (stack trace) for smaller binary
+    RUSTFLAGS = "-ZLocation-detail=none";
   };
 in
 craneLib.buildPackage (
