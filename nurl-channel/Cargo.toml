@@ -14,3 +14,10 @@ serde_json = "1"
 serde_yaml_ng = "0.10"
 toml = "1.2.3"
 ureq = "3"
+
+[profile.release]
+opt-level ="z" # optimise for size
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
