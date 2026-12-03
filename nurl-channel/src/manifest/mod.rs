@@ -135,7 +135,7 @@ impl Manifest {
     }
 
     /// get the list of entry names
-    pub fn names(&self) -> Vec<String> {
+    pub fn names(&self) -> Vec<&str> {
         self.content.keys()
     }
 }
