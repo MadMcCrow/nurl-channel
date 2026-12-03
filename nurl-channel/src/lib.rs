@@ -8,7 +8,7 @@ mod output;
 mod sources;
 
 use std::{
-    collections::{HashSet,HashMap},
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
@@ -79,25 +79,32 @@ pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
 /// Check all pins, in parallel
 pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Status> {
     // check every pin in parallel
-    let results: HashMap<&str,Result<Status>> = names.par_iter()
+    let results: HashMap<&str, Result<Status>> = names
+        .par_iter()
         .map(|x| (x.as_str(), check_pin(manifest, x)))
-        .collect::<Vec<_>>().into_iter().collect();
+        .collect::<Vec<_>>()
+        .into_iter()
+        .collect();
 
-    let has_updates = !results.par_iter().filter(|(_,v)| matches!(v, Ok(Status::UpdateAvailable))).count() > 0;
-    let has_errors  = !results.par_iter().filter(|(_,v)| !v.is_ok()).count() > 0;
+    let has_updates = !results
+        .par_iter()
+        .filter(|(_, v)| matches!(v, Ok(Status::UpdateAvailable)))
+        .count()
+        > 0;
+    let has_errors = !results.par_iter().filter(|(_, v)| !v.is_ok()).count() > 0;
     // print changes :
     for (name, value) in &results {
         match value {
             Ok(Status::UpdateAvailable) => println!("{name}: update available"),
             Err(x) => eprintln!("error : {name}, error fetching update :{x}"),
-            _ => ()
+            _ => (),
         }
     }
     if has_updates {
         return Ok(Status::UpdateAvailable);
     }
     if has_errors {
-       return Err(eyre!("Errors while checking updates"));
+        return Err(eyre!("Errors while checking updates"));
     }
     Ok(Status::UpToDate)
 }
@@ -114,28 +121,33 @@ pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
 
 /// Update multiple pins at once via parallelism
 /// returns true if updates were done
-/// Harder to parallelize because we would need
-/// to split the work between updating the entries and saving them
 pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
-    let results: HashMap<&str,Result<Outcome>> = names.iter()
-        .map(|x| (x.as_str(), update_pin(manifest, x)))
-        .collect::<Vec<_>>().into_iter().collect();
+    let results: HashMap<&str, Result<Outcome>> = names
+        .iter()
+        .map(|x| (x.as_str(), update_pin(manifest, x.as_str())))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .collect();
     // parallel filter/count
-    let updated = !results.par_iter().filter(|(_,v)| !matches!(v, Ok(Outcome::NoChange))).count() > 0;
-    let errored = !results.par_iter().filter(|(_,v)| !v.is_ok()).count() > 0;
+    let updated = !results
+        .par_iter()
+        .filter(|(_, v)| !matches!(v, Ok(Outcome::NoChange)))
+        .count()
+        > 0;
+    let errored = !results.par_iter().filter(|(_, v)| !v.is_ok()).count() > 0;
     // print changes :
     for (name, value) in &results {
         match value {
             Ok(Outcome::Updated(x)) => println!("{name}: updated to {x}"),
             Err(x) => eprintln!("error : {name}, error fetching update :{x}"),
-            _ => ()
+            _ => (),
         }
     }
     if updated {
         return Ok(true);
     }
     if errored {
-       return Err(eyre!("Errors while fetching updates"));
+        return Err(eyre!("Errors while fetching updates"));
     }
     Ok(false)
 }

@@ -6,11 +6,12 @@ mod format;
 mod pin;
 mod schema;
 
-use eyre::{Result, WrapErr, eyre};
+
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
+use eyre::{Result, WrapErr, eyre};
 
 use crate::{timestamp, write_atomic};
 
@@ -34,7 +35,7 @@ fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
 
 /// write the file
 fn save_content(content: &Content, path: &PathBuf) -> Result<()> {
-    let text = content.export()?;
+    let text = content.export(&Format::from_path(path).unwrap_or(Format::Json))?;
     write_atomic(path, &text).wrap_err_with(|| format!("writing {}", path.display()))
 }
 
@@ -43,7 +44,7 @@ pub struct Manifest {
     /// Where it is
     pub path: PathBuf,
     /// what it contains
-    pub content: Content,
+    content: Content,
 }
 impl Manifest {
     // create new manifest
@@ -72,8 +73,8 @@ impl Manifest {
         }
         let format = Format::from_path(&pb)?;
         let text = fs::read_to_string(&pb)?;
-        let dir = pb.parent().map(Path::to_path_buf).unwrap_or_default();
-        let (content, migrated) = Content::import(&text, &dir, &format)?;
+        // let dir = pb.parent().map(Path::to_path_buf).unwrap_or_default();
+        let (content, migrated) = Content::import(&text, &format)?;
         if migrated {
             // if we wanted to keep the old file without migrating it :
             // let mut bak = pb.as_os_str().to_owned();
@@ -90,15 +91,16 @@ impl Manifest {
     }
 
     /// shortcut
-    pub fn find(&self, name: &str) -> Result<&Entry> {
+    pub fn find(&self, name: &str) -> Result<Entry> {
         self.content.find(name)
     }
 
     /// newly fetched pin
-    pub fn update(&mut self, name: &str, revision: Option<String>) -> Result<&Entry> {
+    pub fn update(&mut self, name: &str, revision: Option<String>) -> Result<Entry> {
         {
-            let entry = self.content.find_mut(name)?;
+            let mut entry = self.content.find(name)?;
             entry.update(&revision, revision.is_some())?;
+            self.content.set(name, &entry)?;
         }
         save_content(&self.content, &self.path)?;
         self.content
@@ -108,8 +110,11 @@ impl Manifest {
 
     /// make sure it has been notified
     pub fn notified(&mut self, name: &str) -> Result<()> {
-        let entry = self.content.find_mut(name)?;
-        entry.last_notified = timestamp();
+        {
+            let mut entry = self.content.find(name)?.clone();
+            entry.last_notified = timestamp();
+            self.content.set(name, &entry)?;
+        }
         save_content(&self.content, &self.path)?;
         Ok(())
     }
@@ -118,7 +123,7 @@ impl Manifest {
     /// the manifest is only saved once the output has been written
     pub fn add(&mut self, name: &str, entry: impl Into<Entry>) -> Result<()> {
         let entry: Entry = entry.into();
-        self.content.insert(name, entry.clone())?;
+        self.content.insert(name, &entry)?;
         if let Err(error) = entry.write() {
             // roll back the in-memory insert, nothing was saved yet
             self.content.remove(name)?;

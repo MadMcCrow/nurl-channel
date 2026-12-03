@@ -2,9 +2,9 @@
 mod commands;
 mod enums;
 
-use std::{env, path::PathBuf, process::ExitCode};
 use clap::Parser;
-use eyre::{eyre, Result};
+use eyre::{Result, eyre};
+use std::{env, path::PathBuf, process::ExitCode};
 
 pub use commands::{AddSource, Cli, Command};
 pub use enums::{Outcome, Status};
@@ -12,7 +12,7 @@ pub use enums::{Outcome, Status};
 use crate::manifest::{Manifest, Pin};
 use crate::output::Output;
 use crate::sources::Source;
-use crate::{add_pin, check, update, find_orphans};
+use crate::{add_pin, check, find_orphans, update};
 
 /// exit code of `check --exit-code` when an update is available
 pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
