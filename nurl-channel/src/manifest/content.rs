@@ -125,8 +125,8 @@ impl Content {
     }
 
     /// all the source names
-    pub fn keys(&self) -> Vec<String> {
-        self.map.keys().cloned().collect()
+    pub fn keys(&self) -> Vec<&str> {
+        self.map.keys().map(|x| x.as_ref()).collect()
     }
 
     /// all the files we write to

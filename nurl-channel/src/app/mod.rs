@@ -2,9 +2,9 @@
 mod commands;
 mod enums;
 
-use clap::Parser;
-use eyre::Result;
 use std::{env, path::PathBuf, process::ExitCode};
+use clap::Parser;
+use eyre::{eyre, Result};
 
 pub use commands::{AddSource, Cli, Command};
 pub use enums::{Outcome, Status};
@@ -12,7 +12,7 @@ pub use enums::{Outcome, Status};
 use crate::manifest::{Manifest, Pin};
 use crate::output::Output;
 use crate::sources::Source;
-use crate::{add_pin, check_pin, find_orphans, update_pin};
+use crate::{add_pin, check, update, find_orphans};
 
 /// exit code of `check --exit-code` when an update is available
 pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
@@ -68,7 +68,7 @@ impl App {
     fn try_get_manifest(&self) -> Result<&Manifest> {
         self.manifest
             .as_ref()
-            .ok_or_else(|| eyre::eyre!("Manifest file not found"))
+            .ok_or_else(|| eyre!("Manifest file not found"))
     }
 
     fn try_get_manifest_mut(&mut self) -> Result<&mut Manifest> {
@@ -81,9 +81,9 @@ impl App {
     /// TODO : simplify with 'run'
     fn targets(&self, name: Option<&str>) -> Vec<String> {
         match name {
-            Some(name) => vec![name.to_owned()],
+            Some(x) => vec![x.to_owned()],
             None => match self.try_get_manifest() {
-                Ok(x) => x.names(),
+                Ok(x) => x.names().into_iter().map(ToOwned::to_owned).collect(),
                 Err(_) => Vec::new(),
             },
         }
@@ -117,39 +117,20 @@ impl App {
 
     /// run command : check one source or all. true if everything is up to date.
     fn check(&self, name: Option<&str>) -> Result<Status> {
-        let mut all_ok = true;
+        let names = self.targets(name);
         let manifest = self.try_get_manifest()?;
-        for name in self.targets(name) {
-            match check_pin(manifest, &name)? {
-                Status::UpToDate => println!("{name}: up to date"),
-                Status::UpdateAvailable => {
-                    println!("{name}: update available");
-                    all_ok = false;
-                }
-            }
-        }
+        let result = check(manifest, names);
         self.warn_orphans();
-        Ok(all_ok.into())
+        result
     }
 
     /// run command : update one source or all
     fn update(&mut self, name: Option<&str>) -> Result<bool> {
-        let mut ok = true;
-        // /!\ immutable borrow first !
-        let targets: Vec<_> = self.targets(name);
+        let names = self.targets(name);
         let manifest = self.try_get_manifest_mut()?;
-        for name in &targets {
-            match update_pin(manifest, &name) {
-                Ok(Outcome::NoChange) => println!("{name}: no change"),
-                Ok(Outcome::Updated(latest)) => println!("{name}: updated to {latest}"),
-                Err(error) => {
-                    eprintln!("{name}: {error:#}");
-                    ok = false;
-                }
-            }
-        }
+        let result = update(manifest, names);
         self.warn_orphans();
-        Ok(ok)
+        result
     }
 
     // run command : add a source ( and create manifest if not present)
