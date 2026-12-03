@@ -29,7 +29,9 @@ pub enum Output {
 /// defaults to an empty output name
 impl Default for Output {
     fn default() -> Self {
-        Self::Pkgs { path: PathBuf::default() }
+        Self::Pkgs {
+            path: PathBuf::default(),
+        }
     }
 }
 

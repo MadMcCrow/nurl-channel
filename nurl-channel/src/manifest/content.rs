@@ -4,53 +4,26 @@
 //!  - `sources` : what the user wants (can be written by hand)
 //!  - `status`  : what was resolved (written by `update`)
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{PathBuf},
+    sync::RwLock,
+};
 
-use eyre::{Result, WrapErr, eyre};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use eyre::{Result, Report, eyre};
+use rayon::prelude::*;
 
-use crate::manifest::format::Format;
-use crate::manifest::schema::{SCHEMA_VERSION, migrate};
-use crate::manifest::{Entry, Pin};
+use crate::manifest::Entry;
 use crate::output::Output;
 
-/// the hand-writable part of an entry
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Spec {
-    #[serde(flatten)]
-    source: Pin,
-    /// defaults to `<name>.nix` next to the manifest
-    #[serde(skip_serializing_if = "Option::is_none")]
-    output: Option<Output>,
-}
-
-/// the generated part of an entry
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-struct State {
-    fetched: Option<String>,
-    last_updated: u64,
-    last_notified: u64,
-}
-
-/// the file layout
-#[derive(Debug, Serialize, Deserialize)]
-struct Raw {
-    #[serde(default)]
-    schema: u32,
-    #[serde(default)]
-    sources: BTreeMap<String, Spec>,
-    #[serde(default)]
-    status: BTreeMap<String, State>,
-}
+use super::format::{Format, Text};
+use super::schema::{Map, SCHEMA_VERSION};
 
 /// The manifest content
 #[derive(Debug)]
-pub struct Content {
+pub(super) struct Content {
     /// each entry, by name
-    map: BTreeMap<String, Entry>,
+    map: BTreeMap<String, RwLock<Entry>>,
 
     /// version to use
     schema: u32,
@@ -64,64 +37,29 @@ impl Content {
         }
     }
 
-    /// parse the file. `dir` is the manifest directory (default place of outputs)
+    /// parse a string into a content
+    /// serial operation
     /// returns true if the content was migrated and must be saved
-    pub fn import(text: &str, dir: &Path, format: &Format) -> Result<(Self, bool)> {
-        let mut value: Value = format.parse(text).wrap_err("error parsing the manifest")?;
-        let migrated = migrate(&mut value)?;
-        let Raw {
-            schema,
-            sources,
-            status,
-        } = serde_json::from_value(value).wrap_err("error reading the manifest")?;
-
-        let map = sources
-            .into_iter()
-            .map(|(name, spec)| {
-                let state = status.get(&name).cloned().unwrap_or_default();
-                let output = spec
-                    .output
-                    .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
-                let entry = Entry {
-                    source: spec.source,
-                    fetched: state.fetched,
-                    last_updated: state.last_updated,
-                    last_notified: state.last_notified,
-                    output,
-                };
-                (name, entry)
-            })
-            .collect();
-        Ok((Self { map, schema }, migrated))
+    pub fn import(text: &str, format: &Format) -> Result<(Self, bool)> {
+        let value = Text::parse(text, format)?;
+        let (map, migrated) = Map::import(&value)?;
+        // move to a locked entry
+        Ok (( Self  {
+             map : map.par_iter().map(|(n,entry)| (n.clone(), RwLock::new(entry.clone()))).collect(),
+             schema : SCHEMA_VERSION,
+        } , migrated ))
     }
 
-    /// serialize to the two-section layout
-    pub fn export(&self) -> Result<String> {
-        let mut sources = BTreeMap::new();
-        let mut status = BTreeMap::new();
-        for (name, entry) in &self.map {
-            sources.insert(
-                name.clone(),
-                Spec {
-                    source: entry.source.clone(),
-                    output: Some(entry.output.clone()),
-                },
-            );
-            status.insert(
-                name.clone(),
-                State {
-                    fetched: entry.fetched.clone(),
-                    last_updated: entry.last_updated,
-                    last_notified: entry.last_notified,
-                },
-            );
-        }
-        let raw = Raw {
-            schema: self.schema.clone(),
-            sources,
-            status,
-        };
-        Ok(serde_json::to_string_pretty(&raw)?)
+    pub fn export(&self, format: &Format) -> Result<String> {
+        let map: Map = Map{
+                    inner : self.map
+                    .iter()
+                    .map(|(n, lock)| (n.clone(), lock.read().unwrap().clone()))
+                    .collect(),
+        schema : self.schema
+    };
+        let text = map.export()?;
+        text.to_string(format)
     }
 
     /// all the source names
@@ -133,7 +71,7 @@ impl Content {
     pub fn outputs(&self) -> Vec<PathBuf> {
         self.map
             .values()
-            .map(|e| <Output as Into<PathBuf>>::into(e.output.clone()))
+            .map(|e| <Output as Into<PathBuf>>::into(e.read().unwrap().output.clone()))
             .collect()
     }
 
@@ -141,31 +79,48 @@ impl Content {
         if !self.map.contains_key(name) {
             return Err(eyre!("entry {name} does not exist"));
         }
-        self.map
+        let removed_lock = self
+            .map
             .remove(name)
-            .ok_or_else(|| eyre::eyre!("could not remove entry {name}"))
+            .ok_or_else(|| eyre::eyre!("could not remove entry {name}"))?;
+        let removed = removed_lock.read().unwrap();
+        Ok(removed.clone())
     }
 
-    pub fn insert(&mut self, name: &str, entry: Entry) -> Result<&Entry> {
+    pub fn insert(&mut self, name: &str, entry: &Entry) -> Result<()> {
         if self.map.contains_key(name) {
             return Err(eyre!("entry {name} already exists"));
         }
-        self.map.insert(name.to_owned(), entry);
-        let inserted = self.map.get(name);
-        inserted.ok_or(eyre!("failed to retrieve {name}"))
+        self.map.insert(name.to_owned(), RwLock::new(entry.clone()));
+        // checj we can later retrieve it :
+        self.find_or(name, eyre!("failed to retrieve {name}"))?;
+        Ok(())
+    }
+
+    fn find_or(&self, name: &str, err: Report) -> Result<Entry> {
+        let entry = self
+            .map
+            .get(name)
+            .ok_or_else(|| err)?
+            .read()
+            .unwrap()
+            .clone();
+        Ok(entry)
     }
 
     /// find an entry
-    pub fn find(&self, name: &str) -> Result<&Entry> {
-        self.map
-            .get(name)
-            .ok_or_else(|| eyre!("unknown source: {name}"))
+    pub fn find(&self, name: &str) -> Result<Entry> {
+        self.find_or(name, eyre!("unknown source: {name}"))
     }
 
     /// we do not allow updating manually the entry. this is a helper
-    pub fn find_mut(&mut self, name: &str) -> Result<&mut Entry> {
-        self.map
+    pub fn set(&mut self, name: &str, entry: &Entry) -> Result<()> {
+        let lock = self
+            .map
             .get_mut(name)
-            .ok_or_else(|| eyre!("unknown source: {name}"))
+            .ok_or_else(|| eyre!("unknown source: {name}"))?;
+        let mut value = lock.write().unwrap();
+        *value = entry.clone();
+        Ok(())
     }
 }

@@ -1,5 +1,17 @@
+//! import and export based on schema
+use std::{
+    collections::BTreeMap,
+    ops::{Deref, DerefMut},
+};
+
 use eyre::{Result, WrapErr, bail, eyre};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::manifest::{Entry, Pin};
+use crate::output::Output;
+
+use super::format::Text;
 
 /// current schema version
 pub(super) const SCHEMA_VERSION: u32 = 1;
@@ -11,27 +23,144 @@ const MIGRATIONS: &[Migration] = &[
     |_| Ok(()), // 0 -> 1 : layout unchanged, only adds the version
 ];
 
-/// upgrade `raw` to SCHEMA_VERSION. returns true if it changed
-pub(super) fn migrate(raw: &mut Value) -> Result<bool> {
-    // may want to change that
-    if !raw.is_object() {
-        bail!("manifest must be a JSON object");
+/// the hand-writable part of an entry
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Spec {
+    #[serde(flatten)]
+    source: Pin,
+    /// defaults to `<name>.nix` next to the manifest
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output: Option<Output>,
+}
+
+/// the generated part of an entry
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct State {
+    fetched: Option<String>,
+    last_updated: u64,
+    last_notified: u64,
+}
+
+/// the file layout
+#[derive(Debug, Serialize, Deserialize)]
+struct Raw {
+    #[serde(default)]
+    schema: u32,
+    #[serde(default)]
+    sources: BTreeMap<String, Spec>,
+    #[serde(default)]
+    status: BTreeMap<String, State>,
+}
+
+#[derive(Clone)]
+pub struct Map
+{
+   pub(super) inner : BTreeMap<String, Entry>,
+   pub(super) schema: u32,
+}
+impl Deref for Map {
+    type Target = BTreeMap<String, Entry>;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+impl DerefMut for Map {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.inner
+    }
+}
+impl FromIterator<(String, Entry)> for Map {
+    fn from_iter<I: IntoIterator<Item = (String, Entry)>>(iter: I) -> Self {
+        Self{inner: iter.into_iter().collect(), schema : SCHEMA_VERSION }
+    }
+}
+
+impl Map {
+    /// upgrade `raw` to SCHEMA_VERSION. returns true if it changed
+    fn migrate(raw: &mut Value) -> Result<bool> {
+        // may want to change that
+        if !raw.is_object() {
+            bail!("manifest must be a JSON object");
+        }
+        let found = match raw.get("schema") {
+            None => 0,
+            Some(Value::String(s)) if s.is_empty() || s == "0." => 0,
+            Some(v) => v
+                .as_u64()
+                .ok_or_else(|| eyre!("invalid schema field: {v}"))? as u32,
+        };
+        if found > SCHEMA_VERSION {
+            bail!("manifest schema {found} is newer than supported ({SCHEMA_VERSION})");
+        }
+        for from in found..SCHEMA_VERSION {
+            MIGRATIONS[from as usize](raw)
+                .wrap_err_with(|| format!("migrating schema {from} -> {}", from + 1))?;
+        }
+        raw["schema"] = json!(SCHEMA_VERSION);
+        Ok(found != SCHEMA_VERSION)
     }
 
-    let found = match raw.get("schema") {
-        None => 0,
-        Some(Value::String(s)) if s.is_empty() || s == "0." => 0,
-        Some(v) => v
-            .as_u64()
-            .ok_or_else(|| eyre!("invalid schema field: {v}"))? as u32,
-    };
-    if found > SCHEMA_VERSION {
-        bail!("manifest schema {found} is newer than supported ({SCHEMA_VERSION})");
+    /// parse some value text into a BTreeMap useable by Content
+    /// returns true if the content was migrated and must be saved
+    pub(super) fn import(text: &Text) -> Result<(Self, bool)> {
+        let mut value: Value = text.0.clone();
+        let migrated = Self::migrate(&mut value)?;
+        let Raw {
+            schema,
+            sources,
+            status,
+        } = serde_json::from_value(value).wrap_err("error reading the manifest")?;
+
+        let map = sources
+            .into_iter()
+            .map(|(name, spec)| {
+                let state = status.get(&name).cloned().unwrap_or_default();
+                let output = spec
+                    .output
+                    .unwrap_or_else(|| Output::new_default(format!("{name}.nix")));
+                // .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
+                let entry = Entry {
+                    source: spec.source,
+                    fetched: state.fetched,
+                    last_updated: state.last_updated,
+                    last_notified: state.last_notified,
+                    output,
+                };
+                (name, entry)
+            })
+            .collect();
+        Ok((Self{inner : map,schema}, migrated))
     }
-    for from in found..SCHEMA_VERSION {
-        MIGRATIONS[from as usize](raw)
-            .wrap_err_with(|| format!("migrating schema {from} -> {}", from + 1))?;
+
+    /// serialize
+    /// build a Value (Text) that can be then formatted
+    /// into different file format
+    pub(super) fn export(&self) -> Result<Text> {
+        let mut sources = BTreeMap::new();
+        let mut status = BTreeMap::new();
+        for (name, entry) in <BTreeMap<String, Entry>>::iter(self) {
+            sources.insert(
+                name.clone(),
+                Spec {
+                    source: entry.source.clone(),
+                    output: Some(entry.output.clone()),
+                },
+            );
+            status.insert(
+                name.clone(),
+                State {
+                    fetched: entry.fetched.clone(),
+                    last_updated: entry.last_updated,
+                    last_notified: entry.last_notified,
+                },
+            );
+        }
+        let raw = Raw {
+            schema: self.schema,
+            sources,
+            status,
+        };
+        Ok(Text(serde_json::to_value(&raw)?))
     }
-    raw["schema"] = json!(SCHEMA_VERSION);
-    Ok(found != SCHEMA_VERSION)
 }
