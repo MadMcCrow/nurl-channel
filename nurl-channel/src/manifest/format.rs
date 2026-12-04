@@ -17,15 +17,14 @@ pub enum Format {
 
 /// serde_json text
 // #[derive(Clone)] ( should already be the case)
-pub struct Text(pub Value);
-
-impl Deref for Text {
+pub struct Content(pub Value);
+impl Deref for Content {
     type Target = Value;
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
-impl DerefMut for Text {
+impl DerefMut for Content {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
     }
@@ -47,7 +46,7 @@ impl Format {
     }
 }
 
-impl Text {
+impl Content {
     // turn the string into formatted text
     pub fn parse(text: &str, format: &Format) -> Result<Self> {
         Ok(
@@ -93,7 +92,7 @@ impl Text {
 }
 
 // allow "try_into"
-impl TryFrom<&str> for Text {
+impl TryFrom<&str> for Content {
     type Error = Report;
     fn try_from(value: &str) -> Result<Self> {
         Self::try_parse(value)
@@ -101,9 +100,9 @@ impl TryFrom<&str> for Text {
 }
 
 // allow "try_into"
-impl TryFrom<&Text> for String {
+impl TryFrom<&Content> for String {
     type Error = Report;
-    fn try_from(value: &Text) -> Result<Self> {
+    fn try_from(value: &Content) -> Result<Self> {
         value.try_to_string()
     }
 }
