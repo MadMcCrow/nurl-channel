@@ -57,8 +57,8 @@ impl App {
             command: command.clone(),
             target_dir: target_dir.clone(),
             manifest: Some(match command {
-                Command::Add { .. } => Manifest::load_or_new(manifest_path)?,
-                _ => Manifest::load(manifest_path)?,
+                Command::Add { .. } => Manifest::load_or_new(manifest_path),
+                _ => Manifest::load(manifest_path, None)?,
             }),
             no_warn: no_warn_orphans,
         };

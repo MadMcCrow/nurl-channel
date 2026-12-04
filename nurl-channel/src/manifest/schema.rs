@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::manifest::{Entry, Pin};
 use crate::output::Output;
 
-use super::format::Text;
+use super::format::Content;
 
 /// current schema version
 pub(super) const SCHEMA_VERSION: u32 = 1;
@@ -54,7 +54,7 @@ struct Raw {
 }
 
 #[derive(Clone)]
-pub struct Map
+pub(super) struct Map
 {
    pub(super) inner : BTreeMap<String, Entry>,
    pub(super) schema: u32,
@@ -103,7 +103,7 @@ impl Map {
 
     /// parse some value text into a BTreeMap useable by Content
     /// returns true if the content was migrated and must be saved
-    pub(super) fn import(text: &Text) -> Result<(Self, bool)> {
+    pub(super) fn import(text: &Content) -> Result<(Self, bool)> {
         let mut value: Value = text.0.clone();
         let migrated = Self::migrate(&mut value)?;
         let Raw {
@@ -134,9 +134,9 @@ impl Map {
     }
 
     /// serialize
-    /// build a Value (Text) that can be then formatted
+    /// build a Value (Content) that can be then formatted
     /// into different file format
-    pub(super) fn export(&self) -> Result<Text> {
+    pub(super) fn export(&self) -> Result<Content> {
         let mut sources = BTreeMap::new();
         let mut status = BTreeMap::new();
         for (name, entry) in <BTreeMap<String, Entry>>::iter(self) {
@@ -161,6 +161,6 @@ impl Map {
             sources,
             status,
         };
-        Ok(Text(serde_json::to_value(&raw)?))
+        Ok(Content(serde_json::to_value(&raw)?))
     }
 }
