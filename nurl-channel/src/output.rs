@@ -1,11 +1,13 @@
 //! export a source to a path
-
-use crate::{sources::Source, write_atomic};
+use std::{
+    path::PathBuf,
+    fs,
+};
 use clap::Parser;
-use eyre::Result;
+use eyre::{Result, eyre};
 use nurl::cli::Opts;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use crate::{sources::Source, write_atomic};
 
 /// format helper
 const FETCHER_REPLACE: &str = "[Fetcher]";
@@ -83,6 +85,20 @@ impl Output {
     pub fn write(&self, source: &impl Source, revision: &str) -> Result<()> {
         let text = self.generate(source, revision)?;
         write_atomic(self.filepath(), &text)
+    }
+
+    // check that the file correspond to the same output
+    pub fn check(&self, source: &impl Source, revision: &str) -> Result<()> {
+        let content = fs::read_to_string(&self.filepath())?.as_str();
+        let text = self.generate(source, revision)?;
+        if content == text
+        {
+            Ok(())
+        }
+        else {
+             Err(eyre!("invalid output : differs from what it should be"))
+        }
+
     }
 }
 

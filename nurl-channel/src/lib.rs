@@ -1,12 +1,13 @@
-//! main functions for operations
+//! library for ourselve or othe apps
 
-// see manifest::Content
-// #![feature(map_try_insert)]
-mod app;
+// mods
+mod commands;
 mod manifest;
 mod output;
 mod sources;
+mod cli;
 
+// std
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -14,18 +15,16 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+// deps
 use eyre::{Result, eyre};
+use oneormany::OneOrMany;
 use rayon::prelude::*;
 
+// ours
 use crate::{
-    app::{Outcome, Status},
     manifest::{Entry, Manifest, Pin},
     output::Output,
-    sources::Source,
 };
-
-// re-export the app
-pub use crate::app::App;
 
 /// generate a string to describe time of update/notify
 pub fn timestamp() -> u64 {
@@ -66,14 +65,11 @@ pub fn find_orphans(manifest: &Manifest, dir: &Path) -> Result<Vec<PathBuf>> {
 
 /// Check that a pin has an update
 pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
-    let entry = manifest.find(name)?;
-    let latest = entry.source.latest()?;
-    let output = &entry.output;
-    if entry.fetched.as_deref() == Some(latest.as_str()) && output.exists() {
-        Ok(Status::UpToDate)
-    } else {
-        Ok(Status::UpdateAvailable)
-    }
+    let checks : Result<OneOrMany<Entry>> = manifest.check(name.into());
+    checks.map(|x| match x {
+           OneOrMany::One(entry) => entry.status(),
+           OneOrMany::Many(entries) => entries[0].status(),
+       })
 }
 
 /// Check all pins, in parallel

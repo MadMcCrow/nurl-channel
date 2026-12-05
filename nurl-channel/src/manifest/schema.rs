@@ -8,7 +8,7 @@ use eyre::{Result, WrapErr, bail, eyre};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::manifest::{Entry, Pin};
+use crate::manifest::{ Record, Pin};
 use crate::output::Output;
 
 use super::format::Content;
@@ -23,7 +23,8 @@ const MIGRATIONS: &[Migration] = &[
     |_| Ok(()), // 0 -> 1 : layout unchanged, only adds the version
 ];
 
-/// the hand-writable part of an entry
+/// the hand-writable part of a Record
+/// (written in file)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Spec {
     #[serde(flatten)]
@@ -33,7 +34,8 @@ struct Spec {
     output: Option<Output>,
 }
 
-/// the generated part of an entry
+/// the generated part of a Record
+/// (written in file)
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct State {
@@ -42,7 +44,7 @@ struct State {
     last_notified: u64,
 }
 
-/// the file layout
+/// What actually gets written in the file
 #[derive(Debug, Serialize, Deserialize)]
 struct Raw {
     #[serde(default)]
@@ -56,11 +58,11 @@ struct Raw {
 #[derive(Clone)]
 pub(super) struct Map
 {
-   pub(super) inner : BTreeMap<String, Entry>,
+   pub(super) inner : BTreeMap<String,  Record>,
    pub(super) schema: u32,
 }
 impl Deref for Map {
-    type Target = BTreeMap<String, Entry>;
+    type Target = BTreeMap<String,  Record>;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }
@@ -70,8 +72,8 @@ impl DerefMut for Map {
         &mut self.inner
     }
 }
-impl FromIterator<(String, Entry)> for Map {
-    fn from_iter<I: IntoIterator<Item = (String, Entry)>>(iter: I) -> Self {
+impl FromIterator<(String,  Record)> for Map {
+    fn from_iter<I: IntoIterator<Item = (String,  Record)>>(iter: I) -> Self {
         Self{inner: iter.into_iter().collect(), schema : SCHEMA_VERSION }
     }
 }
@@ -120,14 +122,14 @@ impl Map {
                     .output
                     .unwrap_or_else(|| Output::new_default(format!("{name}.nix")));
                 // .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
-                let entry = Entry {
+                let  Record =  Record {
                     source: spec.source,
                     fetched: state.fetched,
                     last_updated: state.last_updated,
                     last_notified: state.last_notified,
                     output,
                 };
-                (name, entry)
+                (name,  Record)
             })
             .collect();
         Ok((Self{inner : map,schema}, migrated))
@@ -139,20 +141,20 @@ impl Map {
     pub(super) fn export(&self) -> Result<Content> {
         let mut sources = BTreeMap::new();
         let mut status = BTreeMap::new();
-        for (name, entry) in <BTreeMap<String, Entry>>::iter(self) {
+        for (name,  Record) in <BTreeMap<String,  Record>>::iter(self) {
             sources.insert(
                 name.clone(),
                 Spec {
-                    source: entry.source.clone(),
-                    output: Some(entry.output.clone()),
+                    source:  Record.source.clone(),
+                    output: Some( Record.output.clone()),
                 },
             );
             status.insert(
                 name.clone(),
                 State {
-                    fetched: entry.fetched.clone(),
-                    last_updated: entry.last_updated,
-                    last_notified: entry.last_notified,
+                    fetched:  Record.fetched.clone(),
+                    last_updated:  Record.last_updated,
+                    last_notified:  Record.last_notified,
                 },
             );
         }
