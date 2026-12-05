@@ -22,7 +22,8 @@ use rayon::prelude::*;
 
 // ours
 use crate::{
-    manifest::{Entry, Manifest, Pin},
+    commands::Outcome,
+    manifest::{Entry, Manifest, Pin, Status},
     output::Output,
 };
 
@@ -84,14 +85,14 @@ pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Status> {
 
     let has_updates = !results
         .par_iter()
-        .filter(|(_, v)| matches!(v, Ok(Status::UpdateAvailable)))
+        .filter(|(_, v)| matches!(v, Ok(Status::UpdateAvailable(_, _) )))
         .count()
         > 0;
     let has_errors = !results.par_iter().filter(|(_, v)| !v.is_ok()).count() > 0;
     // print changes :
     for (name, value) in &results {
         match value {
-            Ok(Status::UpdateAvailable) => println!("{name}: update available"),
+            Ok(Status::UpdateAvailable(_,_)) => println!("{name}: update available"),
             Err(x) => eprintln!("error : {name}, error fetching update :{x}"),
             _ => (),
         }
@@ -127,7 +128,7 @@ pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
     // parallel filter/count
     let updated = !results
         .par_iter()
-        .filter(|(_, v)| !matches!(v, Ok(Outcome::NoChange)))
+        .filter(|(_, v)| !matches!(v, Ok(Outcome::NoChange(_))))
         .count()
         > 0;
     let errored = !results.par_iter().filter(|(_, v)| !v.is_ok()).count() > 0;

@@ -89,9 +89,9 @@ impl Output {
 
     // check that the file correspond to the same output
     pub fn check(&self, source: &impl Source, revision: &str) -> Result<()> {
-        let content = fs::read_to_string(&self.filepath())?.as_str();
+        let content = fs::read_to_string(&self.filepath())?;
         let text = self.generate(source, revision)?;
-        if content == text
+        if content.as_str() == text
         {
             Ok(())
         }

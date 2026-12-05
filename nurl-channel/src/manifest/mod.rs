@@ -24,10 +24,7 @@ use crate::sources::Source;
 // mods
 use format::{Format, Content};
 use schema::{SCHEMA_VERSION, Map};
-use pin::Record;
-
-// re-export
-pub use pin::Pin;
+pub use pin::{Pin, Record};
 
 
 /// default name of the manifest file
@@ -70,9 +67,9 @@ impl Entry {
         }
     }
     pub fn status(&self) -> Status {
-        let rec = self.record;
-        let latest  : &str = rec.source.latest().map_or("", |s| &s);
-        let current : &str = rec.fetched.map_or("", |s| &s);
+        let rec = &self.record;
+        let latest  : &str = rec.source.latest().map_or("", |s|  s.as_str());
+        let current : &str = rec.fetched.map_or("", |s| s.as_str());
         let output = &rec.output;
         if !output.exists() {
             Status::InvalidOutput(false)
@@ -167,7 +164,7 @@ impl Manifest {
 
     /// write the file
     pub fn save(&self) -> Result<()> {
-        let path = &self.path.ok_or(eyre!("no path for manifest"))?;
+        let path = &self.path.clone().ok_or(eyre!("no path for manifest"))?;
         let text = self.export(&Format::from_path(path).unwrap_or(Format::Json))?;
         write_atomic(path, &text).wrap_err_with(|| format!("writing {}", path.display()))
     }
@@ -176,7 +173,7 @@ impl Manifest {
     fn find_or(&self, name: &str, err: Report) -> Result<ReadGuard> {
         let rec = self
             .map
-            .get_mut(name)
+            .get(name)
             .ok_or(err)?
             .read()
             .map_err(|_| eyre!("could not read Record {name}"))?;
@@ -199,8 +196,8 @@ impl Manifest {
         let rec = ro.deref();
         let res = Entry::new(name, rec);
         match res.status() {
-            Status::UpToDate(current) => Ok(None),
-            Status::UpdateAvailable(old, new) => Ok(Some(res)),
+            Status::UpToDate(_) => Ok(None),
+            Status::UpdateAvailable(_, _) => Ok(Some(res)),
             Status::InvalidOutput(exists) => {
                 if exists {
                     Err(eyre!("invalid output for {name} (file exists)"))
@@ -255,7 +252,7 @@ impl Manifest {
                         return Err(eyre!("Record {name} already exists"));
                     }
                     btree_map::Entry::Vacant(e) => {
-                        e.insert(RwLock::new(rec.clone()));
+                        e.insert(RwLock::new(source.clone()));
                     }
                 }
             }

@@ -4,9 +4,11 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 use eyre::Result;
+use oneormany::OneOrMany;
 
 use super::{Outcome, Run};
 use crate::{
+    output::Output,
     cli::Cli,
     manifest::{Manifest, Record},
 };
@@ -50,10 +52,11 @@ pub struct Add {
 impl Run for Add {
     /// insert a new entry into manifest
     fn run(&self, cli: &Cli) -> Result<Outcome> {
-        let manifest = Manifest::load(cli.manifest, None)?;
-        let output = self.output.or(manifest.dir().join(format!("{}.nix", self.name)));
-        let record = Record::new(self.source.into(), output);
-        manifest.insert((self.name, record).into())?;
+        let manifest = Manifest::load_or_new(cli.manifest);
+        let output = self.output.unwrap_or_else(|| manifest.dir().join(format!("{}.nix", self.name)));
+        let record = Record::new(self.source.into(), Some(Output::new(output,self.only_builtins)));
+        let to_insert : OneOrMany<(&str, &Record)> = (self.name.as_str(), &record).into();
+        manifest.insert(to_insert)?;
         Ok(Outcome::Updated(format!("added new input {}", self.name)))
     }
 }
