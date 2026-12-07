@@ -8,7 +8,7 @@ mod schema;
 use std::{
     collections::{BTreeMap, btree_map},
     fs,
-    ops::{Deref, DerefMut},
+    ops::DerefMut,
     path::PathBuf,
     sync::{RwLock, RwLockReadGuard, RwLockWriteGuard},
 };
@@ -28,7 +28,7 @@ pub use pin::{Pin, Record};
 use schema::{Map, SCHEMA_VERSION};
 
 // use enum variants
-use Outcome::*;
+use Outcome::{Change, NoChange};
 
 /// default name of the manifest file
 const MANIFEST_FILE: &str = "sources.json";
@@ -142,7 +142,7 @@ impl Manifest {
     /// read an entry (and copy it)
     pub fn find(&self, name: &str) -> Result<Entry> {
         self.find_or(name, eyre!("could not find entry {name}"))
-            .map(|x| Entry::try_new(name, x.deref()))?
+            .map(|x| Entry::try_new(name, &x))?
     }
 
     /// helper for finding entries
@@ -156,7 +156,7 @@ impl Manifest {
         Ok(rec)
     }
 
-    /// mutable equivalent of find_or
+    /// mutable equivalent of `find_or`
     #[allow(dead_code)]
     fn find_or_mut(&mut self, name: &str, err: Report) -> Result<WriteGuard<'_>> {
         let rec = self
@@ -172,7 +172,7 @@ impl Manifest {
     /// `Some(entry)` if an update is available
     fn check_one(&self, name: &str) -> Result<Option<Entry>> {
         let ro = self.find_or(name, eyre!("failed to retrieve {name}"))?;
-        let rec = ro.deref();
+        let rec = &*ro;
         let res = Entry::try_new(name, rec)?;
         match res.status() {
             Status::UpToDate(_) => Ok(None),
@@ -197,7 +197,7 @@ impl Manifest {
     }
 
     /// implementation function for a single entry
-    /// takes `&self` : the RwLock gives the interior mutability (needed by rayon)
+    /// takes `&self` : the `RwLock` gives the interior mutability (needed by rayon)
     fn update_one(&self, name: &str, revision: Option<String>) -> Result<Outcome<Entry>> {
         let mut rec = self
             .map
@@ -243,7 +243,7 @@ impl Manifest {
 
     /// add new sources. fails if a name is taken or a source cannot be fetched
     pub(crate) fn insert(&mut self, entries: Mult<Entry>) -> Result<Outcome<Mult<Entry>>> {
-        for entry in entries.iter() {
+        for entry in &entries {
             match self.map.entry(entry.name.clone()) {
                 btree_map::Entry::Occupied(_) => {
                     return Err(eyre!("Record {} already exists", entry.name));
@@ -301,7 +301,7 @@ impl Manifest {
 
     /// get the list of Record names
     pub fn names(&self) -> Vec<&str> {
-        self.map.keys().map(|x| x.as_ref()).collect()
+        self.map.keys().map(std::convert::AsRef::as_ref).collect()
     }
 
     /// the files we write to

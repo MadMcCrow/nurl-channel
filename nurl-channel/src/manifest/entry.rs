@@ -22,11 +22,11 @@ pub enum Outcome<T> {
 }
 
 impl<T> Outcome<T> {
-    pub fn is_change(&self) -> bool {
+    pub const fn is_change(&self) -> bool {
         matches!(self, Self::Change(_))
     }
 
-    pub fn unwrap(&self) -> &T {
+    pub const fn unwrap(&self) -> &T {
         match self {
             Self::NoChange(x) | Self::Change(x) => x,
         }

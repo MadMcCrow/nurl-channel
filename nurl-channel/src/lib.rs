@@ -34,7 +34,7 @@ pub(crate) enum Mult<T> {
 }
 
 impl<T> Mult<T> {
-    pub fn as_slice(&self) -> &[T] {
+    pub const fn as_slice(&self) -> &[T] {
         match self {
             Self::One(e) => std::slice::from_ref(e),
             Self::Many(e) => e.as_slice(),
@@ -103,6 +103,7 @@ impl<T> FromIterator<T> for Mult<T> {
 }
 
 /// generate a string to describe time of update/notify
+#[must_use]
 pub fn timestamp() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -129,12 +130,12 @@ pub fn check_name(name: &str) -> Result<&str> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
         && !name.starts_with('.');
-    if !valid {
+    if valid {
+        Ok(name)
+    } else {
         Err(eyre!(
             "invalid source name {name:?} : use letters, digits, '-', '_' and '.'"
         ))
-    } else {
-        Ok(name)
     }
 }
 

@@ -15,7 +15,7 @@ pub enum Format {
     Yaml,
 }
 
-/// serde_json text
+/// `serde_json` text
 // #[derive(Clone)] ( should already be the case)
 pub struct Content(pub Value);
 impl Deref for Content {

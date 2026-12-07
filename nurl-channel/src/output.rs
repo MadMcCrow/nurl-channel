@@ -48,9 +48,9 @@ impl Output {
         }
     }
 
-    fn filepath(&self) -> &PathBuf {
+    const fn filepath(&self) -> &PathBuf {
         match self {
-            Output::Pkgs { path } | Output::Builtin { path } => path,
+            Self::Pkgs { path } | Self::Builtin { path } => path,
         }
     }
 
@@ -62,7 +62,7 @@ impl Output {
     pub fn generate(&self, source: &impl Source, revision: &str) -> Result<String> {
         let mut args = source.nurl_args(revision);
 
-        if matches!(self, Output::Builtin { .. }) {
+        if matches!(self, Self::Builtin { .. }) {
             args.push("--only-builtins".to_owned());
         }
 
@@ -71,8 +71,8 @@ impl Output {
         let fetcher = nurl::nurl(Opts::try_parse_from(argv)?)?;
 
         let result = match self {
-            Output::Pkgs { .. } => NIX_PACKAGE_FORMAT.replace(FETCHER_REPLACE, &fetcher),
-            Output::Builtin { .. } => NIX_BUILTIN_FORMAT.replace(FETCHER_REPLACE, &fetcher),
+            Self::Pkgs { .. } => NIX_PACKAGE_FORMAT.replace(FETCHER_REPLACE, &fetcher),
+            Self::Builtin { .. } => NIX_BUILTIN_FORMAT.replace(FETCHER_REPLACE, &fetcher),
         };
 
         Ok(result)

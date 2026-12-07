@@ -81,7 +81,7 @@ impl FromIterator<(String, Record)> for Map {
 }
 
 impl Map {
-    /// upgrade `raw` to SCHEMA_VERSION. returns true if it changed
+    /// upgrade `raw` to `SCHEMA_VERSION`. returns true if it changed
     fn migrate(raw: &mut Value) -> Result<bool> {
         // may want to change that
         if !raw.is_object() {
@@ -105,7 +105,7 @@ impl Map {
         Ok(found != SCHEMA_VERSION)
     }
 
-    /// parse some value text into a BTreeMap useable by Content
+    /// parse some value text into a `BTreeMap` useable by Content
     /// returns true if the content was migrated and must be saved
     pub(super) fn import(text: &Content) -> Result<(Self, bool)> {
         let mut value: Value = text.0.clone();

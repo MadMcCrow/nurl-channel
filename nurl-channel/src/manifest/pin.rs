@@ -43,8 +43,8 @@ impl Source for Pin {
 impl From<AddSource> for Pin {
     fn from(source: AddSource) -> Self {
         match source {
-            AddSource::Channel { url } => Pin::Channel(Channel { url }),
-            AddSource::Git { url, branch } => Pin::Git(Git { url, branch }),
+            AddSource::Channel { url } => Self::Channel(Channel { url }),
+            AddSource::Git { url, branch } => Self::Git(Git { url, branch }),
         }
     }
 }
@@ -58,9 +58,9 @@ pub struct Record {
     pub source: Pin,
     /// what was fetched last
     pub fetched: Option<String>,
-    /// last time we updated source, 0 is UNIX_EPOCH
+    /// last time we updated source, 0 is `UNIX_EPOCH`
     pub last_updated: u64,
-    /// last time we notified the user about source, 0 is UNIX_EPOCH
+    /// last time we notified the user about source, 0 is `UNIX_EPOCH`
     pub last_notified: u64,
     /// where the file is saved
     pub output: Output,
@@ -75,12 +75,9 @@ impl Record {
             fetched: rev.ok(),
             last_updated: timestamp(), // right when creating it
             last_notified: 0,          //UNIX_EPOCH -> 1/1/70 -> just like the nix store
-            output: match output {
-                Some(x) => x.into(),
-                None => {
-                    let filename = source.name();
-                    Output::new_default(PathBuf::from(format!("{filename}.nix")))
-                }
+            output: if let Some(x) = output { x.into() } else {
+                let filename = source.name();
+                Output::new_default(PathBuf::from(format!("{filename}.nix")))
             },
         }
     }
