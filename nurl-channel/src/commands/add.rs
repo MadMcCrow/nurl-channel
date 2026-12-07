@@ -60,7 +60,7 @@ impl Run for Add {
             self.source.clone().into(),
             Some(Output::new(output, self.only_builtins)),
         );
-        manifest.insert(Entry::new(&self.name, &record).into())?;
+        manifest.insert(Entry::try_new(&self.name, &record)?.into())?;
         Ok(Outcome::Change(format!("added new input {}", self.name)))
     }
 }

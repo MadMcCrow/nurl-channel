@@ -18,8 +18,8 @@ fail() {
 # run <expected-exit-code> <args...>
 run() {
   local expected=$1; shift
-  echo "### $BIN -d $OUT $*" >> "$LOG"
-  "$BIN" -d "$OUT" "$@" >> "$LOG" 2>&1
+  echo "### $BIN -c $OUT/sources.json $*" >> "$LOG"
+  "$BIN" -c "$OUT/sources.json" "$@" >> "$LOG" 2>&1
   local code=$?
   echo "### exit=$code (expected $expected)" >> "$LOG"
   if [ "$code" -ne "$expected" ]; then

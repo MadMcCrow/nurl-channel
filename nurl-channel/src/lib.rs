@@ -40,20 +40,10 @@ impl<T> Mult<T> {
             Self::Many(e) => e.as_slice(),
         }
     }
-
     /// sequential iterator
     pub fn iter(&self) -> std::slice::Iter<'_, T> {
         self.as_slice().iter()
     }
-
-    /*
-    pub fn len(&self) -> usize {
-        self.as_slice().len()
-    }
-    pub fn is_empty(&self) -> bool {
-        self.as_slice().is_empty()
-    }
-    */
 }
 
 impl<T: Sync> Mult<T> {
@@ -130,6 +120,25 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
     Ok(())
 }
 
+/// check that an output name is valid.
+/// TODO : add fixing name
+/// TODO : add path equivalent
+pub fn check_name(name : &str) -> Result<&str> {
+    let valid = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        && !name.starts_with('.');
+    if !valid {
+        Err(eyre!(
+            "invalid source name {name:?} : use letters, digits, '-', '_' and '.'"
+        ))
+    }
+    else {
+        Ok(name)
+    }
+}
+
 /// `.nix` files in `dir` that no source of the manifest writes to
 pub fn find_orphans(manifest: &Manifest, dir: &Path) -> Result<Vec<PathBuf>> {
     let known: HashSet<PathBuf> = manifest
@@ -171,21 +180,11 @@ pub fn add(
     output: impl Into<Output>,
 ) -> Result<()> {
     // the name becomes a file name
-    let valid = !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-        && !name.starts_with('.');
-    if !valid {
-        return Err(eyre!(
-            "invalid source name {name:?} : use letters, digits, '-', '_' and '.'"
-        ));
-    }
     manifest.insert(Mult::One(
-        Entry::new(
+        Entry::try_new(
             name,
             &Record::new(source, Some(output.into()))
-        )))?;
+        )?))?;
     println!("{name}: added");
     Ok(())
 }

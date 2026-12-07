@@ -142,7 +142,9 @@ impl Manifest {
     /// read an entry (and copy it)
     pub fn find(&self, name: &str) -> Result<Entry> {
         self.find_or(name, eyre!("could not find entry {name}"))
-            .map(|x| Entry::new(name, x.deref()))
+            .map(
+                |x| Entry::try_new(name, x.deref())
+            )?
     }
 
     /// helper for finding entries
@@ -173,7 +175,7 @@ impl Manifest {
     fn check_one(&self, name: &str) -> Result<Option<Entry>> {
         let ro = self.find_or(name, eyre!("failed to retrieve {name}"))?;
         let rec = ro.deref();
-        let res = Entry::new(name, rec);
+        let res = Entry::try_new(name, rec)?;
         match res.status() {
             Status::UpToDate(_) => Ok(None),
             Status::UpdateAvailable(_, _) => Ok(Some(res)),
@@ -206,7 +208,7 @@ impl Manifest {
             .write()
             .map_err(|_| eyre!("could not edit Record {name}"))?;
         let updated = rec.deref_mut().update(&revision, revision.is_some())?;
-        let entry = Entry::new(name, &rec);
+        let entry = Entry::try_new(name, &rec)?;
         if updated {
             Ok(Change(entry))
         } else {
@@ -269,7 +271,7 @@ impl Manifest {
             .write()
             .map_err(|_| eyre!("could not edit Record {name}"))?;
         rec.last_notified = timestamp();
-        Ok(Entry::new(name, &rec))
+        Ok(Entry::try_new(name, &rec)?)
     }
 
     #[allow(dead_code)]

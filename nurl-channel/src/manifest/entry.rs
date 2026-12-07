@@ -2,6 +2,7 @@
 
 use super::pin::Record;
 use crate::sources::Source;
+use crate::check_name;
 use eyre::Result;
 
 /// The status of a manifest Entry
@@ -56,11 +57,11 @@ pub struct Entry {
 }
 
 impl Entry {
-    pub fn new(name: &str, record: &Record) -> Self {
-        Self {
-            name: name.to_string(),
+    pub fn try_new(name: &str, record: &Record) -> Result<Self> {
+        Ok(Self {
+            name: check_name(name)?.to_string(),
             record: record.clone(),
-        }
+        })
     }
 
     pub fn status(&self) -> Status {
