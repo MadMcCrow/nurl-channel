@@ -1,5 +1,13 @@
 //! library for ourselve or othe apps
 
+// ignore superfluous remarks
+#![allow(
+    clippy::option_if_let_else,
+    clippy::significant_drop_tightening,
+    clippy::iter_on_single_items,
+    clippy::iter_on_empty_collections
+)]
+
 // mods
 mod cli;
 mod commands;
