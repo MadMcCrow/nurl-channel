@@ -1,89 +1,82 @@
-//! an entry in the manifest file
+//! Define tools for manifest operations
 
-use eyre::Result;
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
-
-use crate::manifest::Pin;
-use crate::output::Output;
+use super::pin::Record;
+use crate::check_name;
 use crate::sources::Source;
-use crate::timestamp;
+use eyre::Result;
 
-/// One entry of the sources file
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// The status of a manifest Entry
+#[derive(Clone)]
+pub enum Status {
+    UpToDate(String),
+    UpdateAvailable(/* old */ String, /* new */ String),
+    InvalidOutput(/* exists */ bool),
+}
+
+/// did the command change the manifest/output ?
+/// more verbose than a simple bool
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome<T> {
+    Change(T),
+    NoChange(T),
+}
+
+impl<T> Outcome<T> {
+    pub const fn is_change(&self) -> bool {
+        matches!(self, Self::Change(_))
+    }
+
+    pub const fn unwrap(&self) -> &T {
+        match self {
+            Self::NoChange(x) | Self::Change(x) => x,
+        }
+    }
+
+    pub fn into_inner(self) -> T {
+        match self {
+            Self::NoChange(x) | Self::Change(x) => x,
+        }
+    }
+
+    pub fn result(self) -> Result<T> {
+        Ok(self.into_inner())
+    }
+
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Outcome<U> {
+        match self {
+            Self::Change(x) => Outcome::Change(f(x)),
+            Self::NoChange(x) => Outcome::NoChange(f(x)),
+        }
+    }
+}
+
+/// a named struct to represent a pair in the manifest
 pub struct Entry {
-    #[serde(flatten)]
-    pub source: Pin,
-    /// what was fetched last
-    #[serde(default)]
-    pub fetched: Option<String>,
-    //
-    #[serde(default)]
-    pub last_updated: u64,
-    //
-    #[serde(default)]
-    pub last_notified: u64,
-    // where the file is saved
-    #[serde(default)]
-    pub output: PathBuf,
+    pub name: String,
+    pub record: Record,
 }
 
 impl Entry {
-    /// CTR
-    pub fn new(source: Pin, output: Option<PathBuf>) -> Self {
-        let rev = source.latest();
-        Self {
-            source: source.clone(),
-            fetched: match rev {
-                Ok(x) => Some(x),
-                _ => None,
-            },
-            last_updated: timestamp(), //UNIX_EPOCH -> 1/1/70 -> just like the nix store
-            last_notified: 0,
-            output: match output {
-                Some(x) => x,
-                None => {
-                    let filename = source.name();
-                    PathBuf::from(format!("{filename}.nix"))
-                }
-            },
-        }
+    pub fn try_new(name: &str, record: &Record) -> Result<Self> {
+        Ok(Self {
+            name: check_name(name)?.to_string(),
+            record: record.clone(),
+        })
     }
 
-    /// return true if updated, false otherwise, error if encountered a problem
-    pub fn update(&mut self, rev: &Option<String>, force: bool) -> Result<bool> {
-        // get new revision
-        let new_rev = match rev {
-            None => Some(self.source.latest()?),
-            x => x.clone(),
-        };
-        // handle non forced case
-        if !force {
-            // skip when nothing changed and the file exists
-            if self.fetched == new_rev && self.output.exists() {
-                return Ok(false);
-            }
+    pub fn status(&self) -> Status {
+        let rec = &self.record;
+        let latest = rec.source.latest().unwrap_or_default();
+        let current = rec.fetched.clone().unwrap_or_default();
+        let output = &rec.output;
+        if !output.exists() {
+            Status::InvalidOutput(false)
+        } else if output.check(&rec.source, &current).is_err() {
+            Status::InvalidOutput(true)
+        } else if current == latest {
+            Status::UpToDate(latest)
+        } else {
+            Status::UpdateAvailable(current, latest)
         }
-        // update and write output
-        self.fetched = new_rev;
-        self.last_updated = timestamp();
-        self.write()?;
-        Ok(true)
-    }
-}
-
-/// Can export an entry to a sourceable file
-impl Output for Entry {
-    fn source(&self) -> &impl Source {
-        &self.source
-    }
-    fn revision(&self) -> Result<String> {
-        match &self.fetched {
-            Some(x) => Ok(x.clone()),
-            None => self.source.latest(),
-        }
-    }
-    fn filepath(&self) -> &PathBuf {
-        &self.output
     }
 }

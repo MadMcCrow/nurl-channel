@@ -11,10 +11,12 @@ let
   };
 in
 {
-  flake.nixosModules.default = _: {
-    imports = [ (lib.modules.importApply ./nixos.nix args) ];
-  };
-  flake.darwinModules.default = _: {
-    imports = [ (lib.modules.importApply ./darwin.nix args) ];
+  flake = {
+    nixosModules.default = _: {
+      imports = [ (lib.modules.importApply ./nixos.nix args) ];
+    };
+    darwinModules.default = _: {
+      imports = [ (lib.modules.importApply ./darwin.nix args) ];
+    };
   };
 }

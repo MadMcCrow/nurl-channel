@@ -36,7 +36,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._redirect()
         return super().do_HEAD()
 
-    def log_message(self, *args):
+    def log_message(self, *args): #pyright: ignore reportIncompatibleMethodOverride
         pass
 
 
