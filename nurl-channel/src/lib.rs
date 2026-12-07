@@ -1,52 +1,96 @@
 //! library for ourselve or othe apps
 
 // mods
+mod cli;
 mod commands;
 mod manifest;
 mod output;
 mod sources;
-mod cli;
 
 // std
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 // deps
-use eyre::{Result, eyre};
-use oneormany::OneOrMany;
+use eyre::{eyre, Result};
 use rayon::prelude::*;
 
 // ours
 use crate::{
-    manifest::{Entry, Manifest, Pin, Status, Outcome},
+    manifest::{Manifest, Pin, Entry, Record},
     output::Output,
 };
 
-/// using an enum avoids unnecessary heap allocations
-/// used for :  Mult<&str>, Mult<Entries>, etc...
+pub use cli::Cli;
+
+/// One element or many. Always iterated, never converted.
 pub(crate) enum Mult<T> {
     One(T),
     Many(Vec<T>),
 }
 
 impl<T> Mult<T> {
-    // creates sequential iterator
-    pub fn iter(&self) -> impl Iterator<Item = &T> {
-            match self {
-                Self::One(e) => std::iter::once(e),
-                Self::Many(e) => e.iter(),
-            }
-        }
-    // create parallel iterator
-    pub fn par_iter(&self) -> impl ParallelIterator<Item = &T> {
+    pub fn as_slice(&self) -> &[T] {
         match self {
-            Self::One(e) => rayon::iter::once(e),
-            Self::Many(e) => e.par_iter(),
+            Self::One(e) => std::slice::from_ref(e),
+            Self::Many(e) => e.as_slice(),
         }
+    }
+
+    /// sequential iterator
+    pub fn iter(&self) -> std::slice::Iter<'_, T> {
+        self.as_slice().iter()
+    }
+
+    /*
+    pub fn len(&self) -> usize {
+        self.as_slice().len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.as_slice().is_empty()
+    }
+    */
+}
+
+impl<T: Sync> Mult<T> {
+    /// parallel iterator
+    pub fn par_iter(&self) -> impl ParallelIterator<Item = &T> {
+        self.as_slice().par_iter()
+    }
+}
+
+impl<T> IntoIterator for Mult<T> {
+    type Item = T;
+    type IntoIter = std::iter::Chain<std::option::IntoIter<T>, std::vec::IntoIter<T>>;
+    fn into_iter(self) -> Self::IntoIter {
+        match self {
+            Self::One(e) => Some(e).into_iter().chain(Vec::new()),
+            Self::Many(e) => None.into_iter().chain(e),
+        }
+    }
+}
+
+impl<'a, T> IntoIterator for &'a Mult<T> {
+    type Item = &'a T;
+    type IntoIter = std::slice::Iter<'a, T>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<T> From<T> for Mult<T> {
+    fn from(value: T) -> Self {
+        Self::One(value)
+    }
+}
+
+impl<T> From<Vec<T>> for Mult<T> {
+    fn from(value: Vec<T>) -> Self {
+        Self::Many(value)
     }
 }
 
@@ -67,7 +111,6 @@ impl<T> FromIterator<T> for Mult<T> {
         }
     }
 }
-
 
 /// generate a string to describe time of update/notify
 pub fn timestamp() -> u64 {
@@ -106,96 +149,22 @@ pub fn find_orphans(manifest: &Manifest, dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(orphans)
 }
 
-/// Check that a pin has an update
-pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
-    let checks : Result<OneOrMany<Entry>> = manifest.check(name.into());
-    checks.map(|x| match x {
-           OneOrMany::One(entry) => entry.status(),
-           OneOrMany::Many(entries) => entries[0].status(),
-       })
-}
-
 /// Check all pins, in parallel
 /// return true if has updates, false otherwise
-pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<bool> {
-    // check every pin in parallel
-    let results: HashMap<&str, Result<Status>> = names
-        .par_iter()
-        .map(|x| (x.as_str(), check_pin(manifest, x)))
-        .collect::<Vec<_>>()
-        .into_iter()
-        .collect();
-
-    let has_updates = !results
-        .par_iter()
-        .filter(|(_, v)| matches!(v, Ok(Status::UpdateAvailable(_, _) )))
-        .count()
-        > 0;
-    let has_errors = !results.par_iter().filter(|(_, v)| !v.is_ok()).count() > 0;
-    // print changes :
-    for (name, value) in &results {
-        match value {
-            Ok(Status::UpdateAvailable(_,_)) => println!("{name}: update available"),
-            Err(x) => eprintln!("error : {name}, error fetching update :{x}"),
-            _ => (),
-        }
-    }
-    if has_errors {
-        return Err(eyre!("Errors while checking updates"));
-    }
-    if has_updates {
-        return Ok(true);
-    }
-    Ok(false)
-}
-
-/// update a single pin
-pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Option<String>> {
-    // let prev = manifest.find(name).map(|x| x.record.fetched.or(Some("".to_string())))?;
-    let to_update = (name, None /* no forced revision */);
-    let entry = manifest.update(to_update.into())?.first();
-    let new_ref = entry
-        .fetched
-        .as_ref()
-        .expect("failed to update entry revision");
-    Ok(Some(new_ref.to_string()))
-}
+//pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Vec<bool>> {
+//    let checks = manifest.check(name.into())?;
+//    TODO : filter names based by vec bool
+//}
 
 /// Update multiple pins at once via parallelism
 /// returns true if updates were done
-pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
-    let results: HashMap<&str, Result<Outcome>> = names
-        .iter()
-        .map(|x| (x.as_str(), update_pin(manifest, x.as_str())))
-        .collect::<Vec<_>>()
-        .into_iter()
-        .collect();
-    // parallel filter/count
-    let updated = !results
-        .par_iter()
-        .filter(|(_, v)| !matches!(v, Ok(Outcome::NoChange(_))))
-        .count()
-        > 0;
-    let errored = !results.par_iter().filter(|(_, v)| !v.is_ok()).count() > 0;
-    // print changes :
-    for (name, value) in &results {
-        match value {
-            Ok(Outcome::Updated(x)) => println!("{name}: updated to {x}"),
-            Err(x) => eprintln!("error : {name}, error fetching update :{x}"),
-            _ => (),
-        }
-    }
-    if updated {
-        return Ok(true);
-    }
-    if errored {
-        return Err(eyre!("Errors while fetching updates"));
-    }
-    Ok(false)
-}
+// pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
+//    // TODO
+//    Err(eyre!("not implemented"))
+// }
 
 /// add a new source to the state file. creates the directory and file if needed.
-pub fn add_pin(
+pub fn add(
     manifest: &mut Manifest,
     name: &str,
     source: Pin,
@@ -212,7 +181,11 @@ pub fn add_pin(
             "invalid source name {name:?} : use letters, digits, '-', '_' and '.'"
         ));
     }
-    manifest.add(name, Entry::new(source, Some(output.into())))?;
+    manifest.insert(Mult::One(
+        Entry::new(
+            name,
+            &Record::new(source, Some(output.into()))
+        )))?;
     println!("{name}: added");
     Ok(())
 }

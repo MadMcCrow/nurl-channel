@@ -5,12 +5,13 @@ use std::{path::PathBuf, process::ExitCode};
 use clap::Parser;
 use eyre::Result;
 
-use crate::commands::{Command};
+use crate::commands::{Command, Run};
 
+// TODO :
 /// exit code of `check --exit-code` when an update is available
-pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
+//pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
 /// exit code of `update` when we failed to update one of the pins
-pub const EXIT_PARTIAL_UPDATE: u8 = 1;
+//pub const EXIT_PARTIAL_UPDATE: u8 = 1;
 
 /// the actual CLI arguments
 #[derive(Parser)]
@@ -26,9 +27,10 @@ pub struct Cli {
 
 impl Cli {
     /// run the selected command
-    // TODO: map Outcome to EXIT_* codes (design decision, left to the owner)
-    pub fn run(&self) -> Result<ExitCode> {
-        let _outcome = self.command.run(self)?;
+    /// TODO: map Outcome to EXIT_* codes (design decision, left to the owner)
+    pub fn run() -> Result<ExitCode> {
+        let cli = Self::parse();
+        let _outcome = cli.command.run(&cli)?;
         Ok(ExitCode::SUCCESS)
     }
 }

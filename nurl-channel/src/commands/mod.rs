@@ -12,8 +12,8 @@ use crate::manifest::Outcome;
 
 pub use add::{Add, AddSource};
 pub use check::Check;
+pub use run::Run;
 pub use update::Update;
-use run::Run;
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum Command {
@@ -26,7 +26,7 @@ pub enum Command {
 }
 
 impl Run for Command {
-    fn run(&self, cli: &Cli) -> Result<Outcome<&str>> {
+    fn run(&self, cli: &Cli) -> Result<Outcome<String>> {
         match self {
             Self::Add(cmd) => cmd.run(cli),
             Self::Check(cmd) => cmd.run(cli),

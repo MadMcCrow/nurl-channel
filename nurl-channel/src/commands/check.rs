@@ -4,7 +4,12 @@ use eyre::Result;
 
 use super::run::Run;
 
-use crate::{cli::Cli, manifest::{Manifest, Outcome}, sources::Source};
+use crate::{
+    Mult,
+    cli::Cli,
+    manifest::{Manifest, Outcome},
+    sources::Source,
+};
 
 /// Check subcommand
 #[derive(Debug, Clone, Args)]
@@ -18,18 +23,16 @@ pub struct Check {
 }
 
 impl Run for Check {
-    /// run command : update one source or all
-    fn run(&self, cli: &Cli) -> Result<Outcome<&str>> {
+    /// run command : check one source or all
+    fn run(&self, cli: &Cli) -> Result<Outcome<String>> {
         let manifest = Manifest::load(cli.manifest.clone(), None)?;
-        // prepare parameter for the manifest function
-        let names = self
-            .name
-            .as_deref()
-            .map_or_else(|| manifest.names(), |x| vec![x])
-            .into();
+        let names: Mult<&str> = match self.name.as_deref() {
+            Some(n) => vec![n],
+            None => manifest.names(),
+        }
+        .into();
         let entries = manifest.check(names)?;
         let message = entries
-            .into_many()
             .iter()
             .map(|e| {
                 format!(

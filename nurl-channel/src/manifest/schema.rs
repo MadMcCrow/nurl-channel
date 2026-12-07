@@ -122,14 +122,14 @@ impl Map {
                     .output
                     .unwrap_or_else(|| Output::new_default(format!("{name}.nix")));
                 // .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
-                let  Record =  Record {
+                let  rec =  Record {
                     source: spec.source,
                     fetched: state.fetched,
                     last_updated: state.last_updated,
                     last_notified: state.last_notified,
                     output,
                 };
-                (name,  Record)
+                (name,  rec)
             })
             .collect();
         Ok((Self{inner : map,schema}, migrated))
@@ -141,20 +141,20 @@ impl Map {
     pub(super) fn export(&self) -> Result<Content> {
         let mut sources = BTreeMap::new();
         let mut status = BTreeMap::new();
-        for (name,  Record) in <BTreeMap<String,  Record>>::iter(self) {
+        for (name,  rec) in <BTreeMap<String,  Record>>::iter(self) {
             sources.insert(
                 name.clone(),
                 Spec {
-                    source:  Record.source.clone(),
-                    output: Some( Record.output.clone()),
+                    source:  rec.source.clone(),
+                    output: Some( rec.output.clone()),
                 },
             );
             status.insert(
                 name.clone(),
                 State {
-                    fetched:  Record.fetched.clone(),
-                    last_updated:  Record.last_updated,
-                    last_notified:  Record.last_notified,
+                    fetched:  rec.fetched.clone(),
+                    last_updated:  rec.last_updated,
+                    last_notified:  rec.last_notified,
                 },
             );
         }

@@ -1,31 +1,31 @@
 //! Store the sources and the currently applied version in a json file
+mod entry;
 mod format;
 mod pin;
 mod schema;
-mod entry;
 
 // std
 use std::{
-    collections::{btree_map, BTreeMap},
+    collections::{BTreeMap, btree_map},
     fs,
-    ops::{DerefMut, Deref},
+    ops::{Deref, DerefMut},
     path::PathBuf,
-    sync::{RwLock,RwLockReadGuard, RwLockWriteGuard},
+    sync::{RwLock, RwLockReadGuard, RwLockWriteGuard},
 };
 
 //deps
-use eyre::{Result, WrapErr, Report, eyre};
+use eyre::{Report, Result, WrapErr, eyre};
 use rayon::prelude::*;
 
 // crate
-use crate::{Output, Mult, timestamp, write_atomic};
-use crate::sources::Source;
+use crate::output::Output;
+use crate::{Mult, timestamp, write_atomic};
 
 // mods
-use format::{Format, Content};
-use schema::{SCHEMA_VERSION, Map};
-pub use pin::{Pin, Record};
 pub use entry::{Entry, Outcome, Status};
+use format::{Content, Format};
+pub use pin::{Pin, Record};
+use schema::{Map, SCHEMA_VERSION};
 
 // use enum variants
 use Outcome::*;
@@ -48,7 +48,6 @@ fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
         path
     }
 }
-
 
 /// a representation of a file that contains Sources
 pub struct Manifest {
@@ -74,20 +73,17 @@ impl Manifest {
     }
 
     /// read from file, fails if file does not exist
-    pub fn load(in_path: impl Into<PathBuf>, format : Option<Format>) -> Result<Self> {
+    pub fn load(in_path: impl Into<PathBuf>, format: Option<Format>) -> Result<Self> {
         let pb = file_path(in_path);
         if !pb.exists() {
             return Err(eyre!("path {} is not valid", pb.display()));
         }
         let format = format.unwrap_or_else(|| Format::from_path(&pb).unwrap_or(Format::Json));
-        let (result, migrated) = Self::import(
-            fs::read_to_string(&pb)?.as_str(),
-            &format)?;
+        let outcome = Self::import(fs::read_to_string(&pb)?.as_str(), &format)?;
+        let migrated = outcome.is_change();
+        let mut result = outcome.into_inner();
+        result.path = Some(pb);
         if migrated {
-            // if we wanted to keep the old file without migrating it :
-            // let mut bak = pb.as_os_str().to_owned();
-            // bak.push(".bak");
-            // fs::copy(&pb, PathBuf::from(bak))?;
             result.save()?;
         }
         Ok(result)
@@ -102,33 +98,36 @@ impl Manifest {
         }
     }
 
-    /// parse a string into a content
-    /// serial operation
-    /// returns true if the content was migrated and must be saved
+    /// parse a string into a manifest
+    /// `Change` if the content was migrated and must be saved
     pub fn import(text: &str, format: &Format) -> Result<Outcome<Self>> {
-        let value = Content::parse(text, format).map_err();
+        let value = Content::parse(text, format)?;
         let (map, migrated) = Map::import(&value)?;
-        let manifest = Self  {
-             path : None,
-             map : map.par_iter().map(|(n,Record)| (n.clone(), RwLock::new(Record.clone()))).collect(),
-             schema : SCHEMA_VERSION,
+        let schema = map.schema;
+        let manifest = Self {
+            path: None,
+            map: map
+                .par_iter()
+                .map(|(n, r)| (n.clone(), RwLock::new(r.clone())))
+                .collect(),
+            schema,
         };
-        if migrated {
-            Outcome::Up(manifest)
-        }
-        else {
-            Outcome::Id(manifest)
-        }
+        Ok(if migrated {
+            Change(manifest)
+        } else {
+            NoChange(manifest)
+        })
     }
 
     pub fn export(&self, format: &Format) -> Result<String> {
-        let map: Map = Map{
-                    inner : self.map
-                    .iter()
-                    .map(|(n, lock)| (n.clone(), lock.read().unwrap().clone()))
-                    .collect(),
-        schema : self.schema
-    };
+        let map: Map = Map {
+            inner: self
+                .map
+                .iter()
+                .map(|(n, lock)| (n.clone(), lock.read().unwrap().clone()))
+                .collect(),
+            schema: self.schema,
+        };
         let text = map.export()?;
         text.to_string(format)
     }
@@ -141,12 +140,13 @@ impl Manifest {
     }
 
     /// read an entry (and copy it)
-    pub fn find(&self, name : &str) -> Result<Entry> {
-        self.find_or(name, eyre!("could not find entry {name}")).map(|x| Entry::new(name, x.deref()))
+    pub fn find(&self, name: &str) -> Result<Entry> {
+        self.find_or(name, eyre!("could not find entry {name}"))
+            .map(|x| Entry::new(name, x.deref()))
     }
 
     /// helper for finding entries
-    fn find_or(&self, name: &str, err: Report) -> Result<ReadGuard> {
+    fn find_or(&self, name: &str, err: Report) -> Result<ReadGuard<'_>> {
         let rec = self
             .map
             .get(name)
@@ -155,8 +155,10 @@ impl Manifest {
             .map_err(|_| eyre!("could not read Record {name}"))?;
         Ok(rec)
     }
+
     /// mutable equivalent of find_or
-    fn find_or_mut(&mut self, name: &str, err: Report) -> Result<WriteGuard> {
+    #[allow(dead_code)]
+    fn find_or_mut(&mut self, name: &str, err: Report) -> Result<WriteGuard<'_>> {
         let rec = self
             .map
             .get_mut(name)
@@ -166,8 +168,9 @@ impl Manifest {
         Ok(rec)
     }
 
-    /// Check that a pin has an update
-    fn check_one(&self, name: &str) -> Result<Entry> {
+    /// Check that a pin has an update.
+    /// `Some(entry)` if an update is available
+    fn check_one(&self, name: &str) -> Result<Option<Entry>> {
         let ro = self.find_or(name, eyre!("failed to retrieve {name}"))?;
         let rec = ro.deref();
         let res = Entry::new(name, rec);
@@ -177,29 +180,25 @@ impl Manifest {
             Status::InvalidOutput(exists) => {
                 if exists {
                     Err(eyre!("invalid output for {name} (file exists)"))
-                } else
-                {
+                } else {
                     Err(eyre!("invalid output for {name} (file missing)"))
                 }
             }
         }
     }
 
-    pub fn check(&self, names : Mult<&str>) -> Result<Mult<Entry>> {
+    /// entries that have an update available
+    pub(crate) fn check(&self, names: Mult<&str>) -> Result<Mult<Entry>> {
         let results = names
-            .into_many()
             .par_iter()
             .map(|n| self.check_one(n))
-            .flat_map(Result::ok)
-            .flatten()
-            .collect::<Vec<_>>()
-            .into();
-        Ok(results)
+            .collect::<Result<Vec<Option<Entry>>>>()?;
+        Ok(results.into_iter().flatten().collect())
     }
 
     /// implementation function for a single entry
     /// takes `&self` : the RwLock gives the interior mutability (needed by rayon)
-    fn update_one(&self, name : &str, revision:Option<String>) -> Result<Outcome<Entry>> {
+    fn update_one(&self, name: &str, revision: Option<String>) -> Result<Outcome<Entry>> {
         let mut rec = self
             .map
             .get(name)
@@ -210,52 +209,55 @@ impl Manifest {
         let entry = Entry::new(name, &rec);
         if updated {
             Ok(Change(entry))
-        }
-        else {
+        } else {
             Ok(NoChange(entry))
         }
     }
 
     /// update with revision parameters
-    pub fn update(&mut self, entries: Mult<(&str, Option<String>)>) -> Result<Outcome<Mult<Entry>>> {
-        let results = entries
+    /// the result only holds the entries that changed
+    pub(crate) fn update(
+        &mut self,
+        entries: Mult<(&str, Option<String>)>,
+    ) -> Result<Outcome<Mult<Entry>>> {
+        let results: Vec<Result<Outcome<Entry>>> = entries
             .par_iter()
-            .map(|(n,v)| self.update_one(n, v.clone()))
-            .filter_map(Result::ok)
-            .filter_map(|x| x)
-            .collect::<Vec<Entry>>()
-            .into();
+            .map(|(n, v)| self.update_one(n, v.clone()))
+            .collect();
+        // keep the progress, even if one entry failed
         self.save()?;
-        Ok(results)
+        let mut changed = Vec::new();
+        for result in results {
+            if let Change(entry) = result? {
+                changed.push(entry);
+            }
+        }
+        let any = !changed.is_empty();
+        let changed: Mult<Entry> = changed.into();
+        Ok(if any { Change(changed) } else { NoChange(changed) })
     }
 
-
-    /// add a new source. fails if the name is taken or the source cannot be fetched
-    /// the manifest is only saved once the output has been written
-    pub fn insert(&mut self, entries: Mult<Entry> ) -> Result<Mult<Outcome<Entry>>> {
-
-            for (name, source) in entries.iter() {
-                match self.map.entry(name.to_string()) {
-                    btree_map::Entry::Occupied(_) => {
-                        return Err(eyre!("Record {name} already exists"));
-                    }
-                    btree_map::Entry::Vacant(e) => {
-                        e.insert(RwLock::new(Record::clone(source)));
-                    }
+    /// add new sources. fails if a name is taken or a source cannot be fetched
+    pub(crate) fn insert(&mut self, entries: Mult<Entry>) -> Result<Outcome<Mult<Entry>>> {
+        for entry in entries.iter() {
+            match self.map.entry(entry.name.clone()) {
+                btree_map::Entry::Occupied(_) => {
+                    return Err(eyre!("Record {} already exists", entry.name));
+                }
+                btree_map::Entry::Vacant(e) => {
+                    e.insert(RwLock::new(entry.record.clone()));
                 }
             }
+        }
 
-        let update_entries = entries
-                .par_iter()
-                .map(|(k, _v)| (*k, None))
-                .collect::<Vec<_>>()
-                .into();
+        let to_update: Vec<(&str, Option<String>)> = entries
+            .iter()
+            .map(|e| (e.name.as_str(), None))
+            .collect();
 
-        let result = self.update(update_entries)?;
-        self.save()?;
         // TODO: if anything fails :
         // revert in memory
-        Ok(result)
+        self.update(to_update.into())
     }
 
     /// make sure it has been notified
@@ -270,30 +272,29 @@ impl Manifest {
         Ok(Entry::new(name, &rec))
     }
 
-    fn notified(&mut self, names: Mult<&str> ) -> Result<Mult<Entry>> {
+    #[allow(dead_code)]
+    pub(crate) fn notified(&mut self, names: Mult<&str>) -> Result<Mult<Entry>> {
         let results = names
-            .into_many()
             .par_iter()
             .map(|n| self.notified_one(n))
             .filter_map(Result::ok)
-            .collect::<Vec<_>>()
-            .into();
+            .collect::<Vec<_>>();
         self.save()?;
-        Ok(results)
+        Ok(results.into())
     }
 
     /// remove a source. fails if the name doesn't exist. return previous result
     pub fn remove(&mut self, name: &str) -> Result<Entry> {
-        if !self.map.contains_key(name) {
-            return Err(eyre!("Record {name} does not exist"));
-        }
         let removed_lock = self
             .map
             .remove(name)
-            .ok_or_else(|| eyre::eyre!("could not remove Record {name}"))?;
+            .ok_or_else(|| eyre!("Record {name} does not exist"))?;
         let removed = removed_lock.read().unwrap().clone();
         self.save()?;
-        Ok(Entry{name : name.to_string(), record : removed})
+        Ok(Entry {
+            name: name.to_string(),
+            record: removed,
+        })
     }
 
     /// get the list of Record names

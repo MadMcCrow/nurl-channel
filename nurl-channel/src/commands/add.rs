@@ -7,9 +7,8 @@ use eyre::Result;
 
 use super::run::Run;
 use crate::{
-    Mult,
     cli::Cli,
-    manifest::{Manifest, Record, Outcome},
+    manifest::{Entry, Manifest, Outcome, Record},
     output::Output,
 };
 
@@ -51,7 +50,7 @@ pub struct Add {
 
 impl Run for Add {
     /// insert a new entry into manifest
-    fn run(&self, cli: &Cli) -> Result<Outcome<&str>> {
+    fn run(&self, cli: &Cli) -> Result<Outcome<String>> {
         let mut manifest = Manifest::load_or_new(cli.manifest.clone());
         let output = self
             .output
@@ -61,8 +60,7 @@ impl Run for Add {
             self.source.clone().into(),
             Some(Output::new(output, self.only_builtins)),
         );
-        let to_insert: Mult<(&str, &Record)> = (self.name.as_str(), &record).into();
-        manifest.insert(to_insert)?;
-        Ok(Outcome::Updated(format!("added new input {}", self.name)))
+        manifest.insert(Entry::new(&self.name, &record).into())?;
+        Ok(Outcome::Change(format!("added new input {}", self.name)))
     }
 }

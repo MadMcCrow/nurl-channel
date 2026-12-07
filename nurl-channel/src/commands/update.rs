@@ -4,7 +4,10 @@ use clap::Args;
 use eyre::Result;
 
 use super::run::Run;
-use crate::{cli::Cli, manifest::{Manifest, Outcome}};
+use crate::{
+    cli::Cli,
+    manifest::{Manifest, Outcome},
+};
 
 #[derive(Debug, Clone, Args)]
 pub struct Update {
@@ -14,27 +17,28 @@ pub struct Update {
 
 impl Run for Update {
     /// run command : update one source or all
-    fn run(&self, cli: &Cli) -> Result<Outcome<&str>> {
+    fn run(&self, cli: &Cli) -> Result<Outcome<String>> {
         let mut manifest = Manifest::load(cli.manifest.clone(), None)?;
         // owned names: no borrow of `manifest` while it is updated
         let names: Vec<String> = match &self.name {
             Some(n) => vec![n.clone()],
             None => manifest.names().into_iter().map(String::from).collect(),
         };
-        let targets : Vec<_> = names.iter().map(|s| (s.as_str(), None)).collect();
-        let entries = manifest.update(targets.into())?;
-        let message = entries
-            .into_many()
-            .iter()
-            .map(|e| {
-                format!(
-                    "{0}: updated to {1}",
-                    e.name,
-                    e.record.fetched.as_deref().unwrap_or("no-rev")
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        Ok(Outcome::Updated(message))
+        let targets: Vec<(&str, Option<String>)> =
+            names.iter().map(|s| (s.as_str(), None)).collect();
+        let outcome = manifest.update(targets.into())?;
+        Ok(outcome.map(|entries| {
+            entries
+                .iter()
+                .map(|e| {
+                    format!(
+                        "{0}: updated to {1}",
+                        e.name,
+                        e.record.fetched.as_deref().unwrap_or("no-rev")
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        }))
     }
 }

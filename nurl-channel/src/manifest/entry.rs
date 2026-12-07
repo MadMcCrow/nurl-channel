@@ -1,20 +1,19 @@
 //! Define tools for manifest operations
 
-use eyre::Result;
 use super::pin::Record;
+use crate::sources::Source;
+use eyre::Result;
 
 /// The status of a manifest Entry
 #[derive(Clone)]
 pub enum Status {
     UpToDate(String),
-    UpdateAvailable(/* old */ String,/* new */ String),
+    UpdateAvailable(/* old */ String, /* new */ String),
     InvalidOutput(/* exists */ bool),
 }
 
-/// did the command change the manifest/option
-/// more verbose that a simple bool
-/// If we were using unstable rust,
-///  we could make it work with Try/FromResidual
+/// did the command change the manifest/output ?
+/// more verbose than a simple bool
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome<T> {
     Change(T),
@@ -22,34 +21,48 @@ pub enum Outcome<T> {
 }
 
 impl<T> Outcome<T> {
-    /// get as result.
-    /// when the try traits gets in stable it will be this
-    pub fn result(&self) -> Result<T> {
-        Ok(self.unwrap())
+    pub fn is_change(&self) -> bool {
+        matches!(self, Self::Change(_))
     }
+
     pub fn unwrap(&self) -> &T {
         match self {
-            Self::NoChange(x) => x,
-            Self::Updated(x) => x,
+            Self::NoChange(x) | Self::Change(x) => x,
+        }
+    }
+
+    pub fn into_inner(self) -> T {
+        match self {
+            Self::NoChange(x) | Self::Change(x) => x,
+        }
+    }
+
+    pub fn result(self) -> Result<T> {
+        Ok(self.into_inner())
+    }
+
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Outcome<U> {
+        match self {
+            Self::Change(x) => Outcome::Change(f(x)),
+            Self::NoChange(x) => Outcome::NoChange(f(x)),
         }
     }
 }
-
-
 
 /// a named struct to represent a pair in the manifest
 pub struct Entry {
-    pub name : String,
-    pub record : Record,
+    pub name: String,
+    pub record: Record,
 }
 
 impl Entry {
-    pub fn new(name : &str, record : &Record) -> Self {
+    pub fn new(name: &str, record: &Record) -> Self {
         Self {
-            name : name.to_string(),
-            record : record.clone(),
+            name: name.to_string(),
+            record: record.clone(),
         }
     }
+
     pub fn status(&self) -> Status {
         let rec = &self.record;
         let latest = rec.source.latest().unwrap_or_default();
@@ -57,11 +70,9 @@ impl Entry {
         let output = &rec.output;
         if !output.exists() {
             Status::InvalidOutput(false)
-        } else
-        if output.check(&rec.source, &current).is_err() {
+        } else if output.check(&rec.source, &current).is_err() {
             Status::InvalidOutput(true)
-        } else
-        if current == latest {
+        } else if current == latest {
             Status::UpToDate(latest)
         } else {
             Status::UpdateAvailable(current, latest)
