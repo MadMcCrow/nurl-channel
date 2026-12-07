@@ -5,15 +5,20 @@ use std::{path::PathBuf, process::ExitCode};
 use clap::Parser;
 use eyre::Result;
 
-use crate::manifest::Outcome;
 use crate::commands::{Command, Run};
+use crate::manifest::Outcome;
 
 /// the actual CLI arguments
 #[derive(Parser)]
 #[command(version, about)]
 pub struct Cli {
     /// manifest, default to "sources.json" in the running directory
-    #[arg(short = 'c', long, env = "NURL_CHANNEL_MANIFEST", default_value = "sources.json")]
+    #[arg(
+        short = 'c',
+        long,
+        env = "NURL_CHANNEL_MANIFEST",
+        default_value = "sources.json"
+    )]
     pub manifest: PathBuf,
 
     #[command(subcommand)]

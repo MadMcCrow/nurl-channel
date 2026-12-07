@@ -75,7 +75,9 @@ impl Record {
             fetched: rev.ok(),
             last_updated: timestamp(), // right when creating it
             last_notified: 0,          //UNIX_EPOCH -> 1/1/70 -> just like the nix store
-            output: if let Some(x) = output { x.into() } else {
+            output: if let Some(x) = output {
+                x.into()
+            } else {
                 let filename = source.name();
                 Output::new_default(PathBuf::from(format!("{filename}.nix")))
             },
