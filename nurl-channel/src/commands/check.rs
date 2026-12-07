@@ -38,7 +38,10 @@ impl Run for Check {
                 format!(
                     "{0} : new version available({1})",
                     e.name,
-                    e.record.source.latest().unwrap_or_else(|_| "no-rev".to_string())
+                    e.record
+                        .source
+                        .latest()
+                        .unwrap_or_else(|_| "no-rev".to_string())
                 )
             })
             .collect::<Vec<_>>()

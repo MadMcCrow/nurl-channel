@@ -134,7 +134,10 @@ impl Manifest {
 
     /// write the file
     pub fn save(&self) -> Result<()> {
-        let path = &self.path.clone().ok_or_else(|| eyre!("no path for manifest"))?;
+        let path = &self
+            .path
+            .clone()
+            .ok_or_else(|| eyre!("no path for manifest"))?;
         let text = self.export(&Format::from_path(path).unwrap_or(Format::Json))?;
         write_atomic(path, &text).wrap_err_with(|| format!("writing {}", path.display()))
     }
