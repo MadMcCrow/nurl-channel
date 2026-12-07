@@ -1,13 +1,10 @@
 //! export a source to a path
-use std::{
-    path::PathBuf,
-    fs,
-};
+use crate::{sources::Source, write_atomic};
 use clap::Parser;
 use eyre::{Result, eyre};
 use nurl::cli::Opts;
 use serde::{Deserialize, Serialize};
-use crate::{sources::Source, write_atomic};
+use std::{fs, path::PathBuf};
 
 /// format helper
 const FETCHER_REPLACE: &str = "[Fetcher]";
@@ -89,16 +86,13 @@ impl Output {
 
     // check that the file correspond to the same output
     pub fn check(&self, source: &impl Source, revision: &str) -> Result<()> {
-        let content = fs::read_to_string(&self.filepath())?;
+        let content = fs::read_to_string(self.filepath())?;
         let text = self.generate(source, revision)?;
-        if content.as_str() == text
-        {
+        if content.trim_end() == text.trim_end() {
             Ok(())
+        } else {
+            Err(eyre!("invalid output : differs from what it should be"))
         }
-        else {
-             Err(eyre!("invalid output : differs from what it should be"))
-        }
-
     }
 }
 

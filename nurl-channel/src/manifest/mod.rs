@@ -142,9 +142,7 @@ impl Manifest {
     /// read an entry (and copy it)
     pub fn find(&self, name: &str) -> Result<Entry> {
         self.find_or(name, eyre!("could not find entry {name}"))
-            .map(
-                |x| Entry::try_new(name, x.deref())
-            )?
+            .map(|x| Entry::try_new(name, x.deref()))?
     }
 
     /// helper for finding entries
@@ -236,7 +234,11 @@ impl Manifest {
         }
         let any = !changed.is_empty();
         let changed: Mult<Entry> = changed.into();
-        Ok(if any { Change(changed) } else { NoChange(changed) })
+        Ok(if any {
+            Change(changed)
+        } else {
+            NoChange(changed)
+        })
     }
 
     /// add new sources. fails if a name is taken or a source cannot be fetched
@@ -252,10 +254,8 @@ impl Manifest {
             }
         }
 
-        let to_update: Vec<(&str, Option<String>)> = entries
-            .iter()
-            .map(|e| (e.name.as_str(), None))
-            .collect();
+        let to_update: Vec<(&str, Option<String>)> =
+            entries.iter().map(|e| (e.name.as_str(), None)).collect();
 
         // TODO: if anything fails :
         // revert in memory
@@ -271,7 +271,7 @@ impl Manifest {
             .write()
             .map_err(|_| eyre!("could not edit Record {name}"))?;
         rec.last_notified = timestamp();
-        Ok(Entry::try_new(name, &rec)?)
+        Entry::try_new(name, &rec)
     }
 
     #[allow(dead_code)]

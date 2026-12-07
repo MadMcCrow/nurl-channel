@@ -72,12 +72,12 @@ impl Content {
 
     /// convert to string according to the desired format
     pub fn to_string(&self, format: &Format) -> Result<String> {
-          Ok(match format {
-              Format::Json => serde_json::to_string_pretty(&self.0)?,
-              Format::Toml => toml::to_string_pretty(&self.0)?,
-              Format::Yaml => serde_yaml_ng::to_string(&self.0)?,
-          })
-      }
+        Ok(match format {
+            Format::Json => serde_json::to_string_pretty(&self.0)?,
+            Format::Toml => toml::to_string_pretty(&self.0)?,
+            Format::Yaml => serde_yaml_ng::to_string(&self.0)?,
+        })
+    }
 
     /// this will most likely default to json
     pub fn try_to_string(&self) -> Result<String> {

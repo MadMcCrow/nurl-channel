@@ -1,8 +1,8 @@
 //! Define tools for manifest operations
 
 use super::pin::Record;
-use crate::sources::Source;
 use crate::check_name;
+use crate::sources::Source;
 use eyre::Result;
 
 /// The status of a manifest Entry

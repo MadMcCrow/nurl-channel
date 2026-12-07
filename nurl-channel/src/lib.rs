@@ -16,12 +16,12 @@ use std::{
 };
 
 // deps
-use eyre::{eyre, Result};
+use eyre::{Result, eyre};
 use rayon::prelude::*;
 
 // ours
 use crate::{
-    manifest::{Manifest, Pin, Entry, Record},
+    manifest::{Entry, Manifest, Pin, Record},
     output::Output,
 };
 
@@ -123,7 +123,7 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
 /// check that an output name is valid.
 /// TODO : add fixing name
 /// TODO : add path equivalent
-pub fn check_name(name : &str) -> Result<&str> {
+pub fn check_name(name: &str) -> Result<&str> {
     let valid = !name.is_empty()
         && name
             .chars()
@@ -133,8 +133,7 @@ pub fn check_name(name : &str) -> Result<&str> {
         Err(eyre!(
             "invalid source name {name:?} : use letters, digits, '-', '_' and '.'"
         ))
-    }
-    else {
+    } else {
         Ok(name)
     }
 }
@@ -158,19 +157,21 @@ pub fn find_orphans(manifest: &Manifest, dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(orphans)
 }
 
+/*
 /// Check all pins, in parallel
 /// return true if has updates, false otherwise
-//pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Vec<bool>> {
-//    let checks = manifest.check(name.into())?;
-//    TODO : filter names based by vec bool
-//}
+pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Vec<bool>> {
+    let checks = manifest.check(name.into())?;
+    TODO : filter names based by vec bool
+}
 
 /// Update multiple pins at once via parallelism
 /// returns true if updates were done
-// pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
-//    // TODO
-//    Err(eyre!("not implemented"))
-// }
+pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
+    // TODO
+    Err(eyre!("not implemented"))
+}
+*/
 
 /// add a new source to the state file. creates the directory and file if needed.
 pub fn add(
@@ -180,11 +181,10 @@ pub fn add(
     output: impl Into<Output>,
 ) -> Result<()> {
     // the name becomes a file name
-    manifest.insert(Mult::One(
-        Entry::try_new(
-            name,
-            &Record::new(source, Some(output.into()))
-        )?))?;
+    manifest.insert(Mult::One(Entry::try_new(
+        name,
+        &Record::new(source, Some(output.into())),
+    )?))?;
     println!("{name}: added");
     Ok(())
 }

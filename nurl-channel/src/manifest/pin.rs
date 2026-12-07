@@ -72,10 +72,7 @@ impl Record {
         let rev = source.latest();
         Self {
             source: source.clone(),
-            fetched: match rev {
-                Ok(x) => Some(x),
-                _ => None,
-            },
+            fetched: rev.ok(),
             last_updated: timestamp(), // right when creating it
             last_notified: 0,          //UNIX_EPOCH -> 1/1/70 -> just like the nix store
             output: match output {

@@ -8,7 +8,7 @@ use eyre::{Result, WrapErr, bail, eyre};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::manifest::{ Record, Pin};
+use crate::manifest::{Pin, Record};
 use crate::output::Output;
 
 use super::format::Content;
@@ -56,13 +56,12 @@ struct Raw {
 }
 
 #[derive(Clone)]
-pub(super) struct Map
-{
-   pub(super) inner : BTreeMap<String,  Record>,
-   pub(super) schema: u32,
+pub(super) struct Map {
+    pub(super) inner: BTreeMap<String, Record>,
+    pub(super) schema: u32,
 }
 impl Deref for Map {
-    type Target = BTreeMap<String,  Record>;
+    type Target = BTreeMap<String, Record>;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }
@@ -72,9 +71,12 @@ impl DerefMut for Map {
         &mut self.inner
     }
 }
-impl FromIterator<(String,  Record)> for Map {
-    fn from_iter<I: IntoIterator<Item = (String,  Record)>>(iter: I) -> Self {
-        Self{inner: iter.into_iter().collect(), schema : SCHEMA_VERSION }
+impl FromIterator<(String, Record)> for Map {
+    fn from_iter<I: IntoIterator<Item = (String, Record)>>(iter: I) -> Self {
+        Self {
+            inner: iter.into_iter().collect(),
+            schema: SCHEMA_VERSION,
+        }
     }
 }
 
@@ -122,17 +124,17 @@ impl Map {
                     .output
                     .unwrap_or_else(|| Output::new_default(format!("{name}.nix")));
                 // .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
-                let  rec =  Record {
+                let rec = Record {
                     source: spec.source,
                     fetched: state.fetched,
                     last_updated: state.last_updated,
                     last_notified: state.last_notified,
                     output,
                 };
-                (name,  rec)
+                (name, rec)
             })
             .collect();
-        Ok((Self{inner : map,schema}, migrated))
+        Ok((Self { inner: map, schema }, migrated))
     }
 
     /// serialize
@@ -141,20 +143,20 @@ impl Map {
     pub(super) fn export(&self) -> Result<Content> {
         let mut sources = BTreeMap::new();
         let mut status = BTreeMap::new();
-        for (name,  rec) in <BTreeMap<String,  Record>>::iter(self) {
+        for (name, rec) in <BTreeMap<String, Record>>::iter(self) {
             sources.insert(
                 name.clone(),
                 Spec {
-                    source:  rec.source.clone(),
-                    output: Some( rec.output.clone()),
+                    source: rec.source.clone(),
+                    output: Some(rec.output.clone()),
                 },
             );
             status.insert(
                 name.clone(),
                 State {
-                    fetched:  rec.fetched.clone(),
-                    last_updated:  rec.last_updated,
-                    last_notified:  rec.last_notified,
+                    fetched: rec.fetched.clone(),
+                    last_updated: rec.last_updated,
+                    last_notified: rec.last_notified,
                 },
             );
         }
