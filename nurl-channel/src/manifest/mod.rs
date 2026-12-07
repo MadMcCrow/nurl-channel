@@ -2,6 +2,7 @@
 mod format;
 mod pin;
 mod schema;
+mod entry;
 
 // std
 use std::{
@@ -14,18 +15,20 @@ use std::{
 
 //deps
 use eyre::{Result, WrapErr, Report, eyre};
-use oneormany::OneOrMany;
 use rayon::prelude::*;
 
 // crate
-use crate::{Output, timestamp, write_atomic};
+use crate::{Output, Mult, timestamp, write_atomic};
 use crate::sources::Source;
 
 // mods
 use format::{Format, Content};
 use schema::{SCHEMA_VERSION, Map};
 pub use pin::{Pin, Record};
+pub use entry::{Entry, Outcome, Status};
 
+// use enum variants
+use Outcome::*;
 
 /// default name of the manifest file
 const MANIFEST_FILE: &str = "sources.json";
@@ -36,7 +39,9 @@ type WriteGuard<'a> = RwLockWriteGuard<'a, Record>;
 
 /// fix a manifest file path
 fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
-    let path = in_path.into().canonicalize();
+    let path: PathBuf = in_path.into();
+    // canonicalize fails if the file does not exist yet : keep the path as is
+    let path = path.canonicalize().unwrap_or(path);
     if path.is_dir() {
         path.join(MANIFEST_FILE)
     } else {
@@ -44,46 +49,6 @@ fn file_path(in_path: impl Into<PathBuf>) -> PathBuf {
     }
 }
 
-/// The status of a manifest Entry
-#[derive(Clone)]
-pub enum Status {
-    UpToDate(String),
-    UpdateAvailable(/* old */ String,/* new */ String),
-    InvalidOutput(/* exists */ bool),
-}
-
-/// a named struct to represent a pair in the manifest
-pub struct Entry {
-    pub name : String,
-    pub record : Record,
-}
-type Entries = OneOrMany<Entry>;
-
-impl Entry {
-    pub fn new(name : &str, record : &Record) -> Self {
-        Self {
-            name : name.to_string(),
-            record : record.clone(),
-        }
-    }
-    pub fn status(&self) -> Status {
-        let rec = &self.record;
-        let latest  : &str = rec.source.latest().map_or("", |s|  s.as_str());
-        let current : &str = rec.fetched.map_or("", |s| s.as_str());
-        let output = &rec.output;
-        if !output.exists() {
-            Status::InvalidOutput(false)
-        } else
-        if output.check(&rec.source, current).is_err() {
-            Status::InvalidOutput(true)
-        } else
-        if current == latest {
-            Status::UpToDate(latest.to_string())
-        } else {
-            Status::UpdateAvailable(current.to_string(), latest.to_string())
-        }
-    }
-}
 
 /// a representation of a file that contains Sources
 pub struct Manifest {
@@ -140,14 +105,20 @@ impl Manifest {
     /// parse a string into a content
     /// serial operation
     /// returns true if the content was migrated and must be saved
-    pub fn import(text: &str, format: &Format) -> Result<(Self, bool)> {
-        let value = Content::parse(text, format)?;
+    pub fn import(text: &str, format: &Format) -> Result<Outcome<Self>> {
+        let value = Content::parse(text, format).map_err();
         let (map, migrated) = Map::import(&value)?;
-        Ok (( Self  {
+        let manifest = Self  {
              path : None,
              map : map.par_iter().map(|(n,Record)| (n.clone(), RwLock::new(Record.clone()))).collect(),
              schema : SCHEMA_VERSION,
-        } , migrated ))
+        };
+        if migrated {
+            Outcome::Up(manifest)
+        }
+        else {
+            Outcome::Id(manifest)
+        }
     }
 
     pub fn export(&self, format: &Format) -> Result<String> {
@@ -167,6 +138,11 @@ impl Manifest {
         let path = &self.path.clone().ok_or(eyre!("no path for manifest"))?;
         let text = self.export(&Format::from_path(path).unwrap_or(Format::Json))?;
         write_atomic(path, &text).wrap_err_with(|| format!("writing {}", path.display()))
+    }
+
+    /// read an entry (and copy it)
+    pub fn find(&self, name : &str) -> Result<Entry> {
+        self.find_or(name, eyre!("could not find entry {name}")).map(|x| Entry::new(name, x.deref()))
     }
 
     /// helper for finding entries
@@ -191,7 +167,7 @@ impl Manifest {
     }
 
     /// Check that a pin has an update
-    fn check_one(&self, name: &str) -> Result<Option<Entry>> {
+    fn check_one(&self, name: &str) -> Result<Entry> {
         let ro = self.find_or(name, eyre!("failed to retrieve {name}"))?;
         let rec = ro.deref();
         let res = Entry::new(name, rec);
@@ -209,7 +185,7 @@ impl Manifest {
         }
     }
 
-    pub fn check(&self, names : OneOrMany<&str>) -> Result<Entries> {
+    pub fn check(&self, names : Mult<&str>) -> Result<Mult<Entry>> {
         let results = names
             .into_many()
             .par_iter()
@@ -222,20 +198,32 @@ impl Manifest {
     }
 
     /// implementation function for a single entry
-    fn update_one(&mut self, name : &str, revision:Option<String>) -> Result<Entry> {
-        let mut rec = self.find_or_mut(name, eyre!("failed to retrieve {name}"))?;
-        rec.deref_mut().update(&revision, revision.is_some())?;
-        Ok(Entry::new(name, rec.deref()))
+    /// takes `&self` : the RwLock gives the interior mutability (needed by rayon)
+    fn update_one(&self, name : &str, revision:Option<String>) -> Result<Outcome<Entry>> {
+        let mut rec = self
+            .map
+            .get(name)
+            .ok_or_else(|| eyre!("failed to retrieve {name}"))?
+            .write()
+            .map_err(|_| eyre!("could not edit Record {name}"))?;
+        let updated = rec.deref_mut().update(&revision, revision.is_some())?;
+        let entry = Entry::new(name, &rec);
+        if updated {
+            Ok(Change(entry))
+        }
+        else {
+            Ok(NoChange(entry))
+        }
     }
 
     /// update with revision parameters
-    pub fn update(&mut self, entries: OneOrMany<(&str, Option<String>)>) -> Result<Entries> {
+    pub fn update(&mut self, entries: Mult<(&str, Option<String>)>) -> Result<Outcome<Mult<Entry>>> {
         let results = entries
-            .into_many()
             .par_iter()
             .map(|(n,v)| self.update_one(n, v.clone()))
             .filter_map(Result::ok)
-            .collect::<Vec<_>>()
+            .filter_map(|x| x)
+            .collect::<Vec<Entry>>()
             .into();
         self.save()?;
         Ok(results)
@@ -244,7 +232,7 @@ impl Manifest {
 
     /// add a new source. fails if the name is taken or the source cannot be fetched
     /// the manifest is only saved once the output has been written
-    pub fn insert(&mut self, entries: OneOrMany<(&str,&Record)> ) -> Result<Entries> {
+    pub fn insert(&mut self, entries: Mult<Entry> ) -> Result<Mult<Outcome<Entry>>> {
 
             for (name, source) in entries.iter() {
                 match self.map.entry(name.to_string()) {
@@ -252,13 +240,12 @@ impl Manifest {
                         return Err(eyre!("Record {name} already exists"));
                     }
                     btree_map::Entry::Vacant(e) => {
-                        e.insert(RwLock::new(source.clone()));
+                        e.insert(RwLock::new(Record::clone(source)));
                     }
                 }
             }
 
         let update_entries = entries
-                .into_many()
                 .par_iter()
                 .map(|(k, _v)| (*k, None))
                 .collect::<Vec<_>>()
@@ -272,13 +259,18 @@ impl Manifest {
     }
 
     /// make sure it has been notified
-    fn notified_one(&mut self, name: &str) -> Result<Entry> {
-        let mut rec = self.find_or_mut(name, eyre!("notifying failed : cannot retrieve {name}"))?;
+    fn notified_one(&self, name: &str) -> Result<Entry> {
+        let mut rec = self
+            .map
+            .get(name)
+            .ok_or_else(|| eyre!("notifying failed : cannot retrieve {name}"))?
+            .write()
+            .map_err(|_| eyre!("could not edit Record {name}"))?;
         rec.last_notified = timestamp();
-        Ok(Entry::new(name, rec.deref()))
+        Ok(Entry::new(name, &rec))
     }
 
-    fn notified(&mut self, names: OneOrMany<&str> ) -> Result<OneOrMany<Entry>> {
+    fn notified(&mut self, names: Mult<&str> ) -> Result<Mult<Entry>> {
         let results = names
             .into_many()
             .par_iter()
@@ -319,6 +311,9 @@ impl Manifest {
 
     /// get the owning directory
     pub fn dir(&self) -> PathBuf {
-
+        self.path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map_or_else(|| PathBuf::from("."), PathBuf::from)
     }
 }

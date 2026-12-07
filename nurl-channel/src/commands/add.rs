@@ -4,13 +4,13 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 use eyre::Result;
-use oneormany::OneOrMany;
 
-use super::{Outcome, Run};
+use super::run::Run;
 use crate::{
-    output::Output,
+    Mult,
     cli::Cli,
-    manifest::{Manifest, Record},
+    manifest::{Manifest, Record, Outcome},
+    output::Output,
 };
 
 /// The kind of source to add.
@@ -51,11 +51,17 @@ pub struct Add {
 
 impl Run for Add {
     /// insert a new entry into manifest
-    fn run(&self, cli: &Cli) -> Result<Outcome> {
-        let manifest = Manifest::load_or_new(cli.manifest);
-        let output = self.output.unwrap_or_else(|| manifest.dir().join(format!("{}.nix", self.name)));
-        let record = Record::new(self.source.into(), Some(Output::new(output,self.only_builtins)));
-        let to_insert : OneOrMany<(&str, &Record)> = (self.name.as_str(), &record).into();
+    fn run(&self, cli: &Cli) -> Result<Outcome<&str>> {
+        let mut manifest = Manifest::load_or_new(cli.manifest.clone());
+        let output = self
+            .output
+            .clone()
+            .unwrap_or_else(|| manifest.dir().join(format!("{}.nix", self.name)));
+        let record = Record::new(
+            self.source.clone().into(),
+            Some(Output::new(output, self.only_builtins)),
+        );
+        let to_insert: Mult<(&str, &Record)> = (self.name.as_str(), &record).into();
         manifest.insert(to_insert)?;
         Ok(Outcome::Updated(format!("added new input {}", self.name)))
     }

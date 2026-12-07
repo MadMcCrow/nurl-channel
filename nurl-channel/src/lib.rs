@@ -22,10 +22,52 @@ use rayon::prelude::*;
 
 // ours
 use crate::{
-    commands::Outcome,
-    manifest::{Entry, Manifest, Pin, Status},
+    manifest::{Entry, Manifest, Pin, Status, Outcome},
     output::Output,
 };
+
+/// using an enum avoids unnecessary heap allocations
+/// used for :  Mult<&str>, Mult<Entries>, etc...
+pub(crate) enum Mult<T> {
+    One(T),
+    Many(Vec<T>),
+}
+
+impl<T> Mult<T> {
+    // creates sequential iterator
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+            match self {
+                Self::One(e) => std::iter::once(e),
+                Self::Many(e) => e.iter(),
+            }
+        }
+    // create parallel iterator
+    pub fn par_iter(&self) -> impl ParallelIterator<Item = &T> {
+        match self {
+            Self::One(e) => rayon::iter::once(e),
+            Self::Many(e) => e.par_iter(),
+        }
+    }
+}
+
+// add support for collect
+impl<T> FromIterator<T> for Mult<T> {
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        let mut iter = iter.into_iter();
+        match iter.next() {
+            None => Self::Many(Vec::new()),
+            Some(first) => match iter.next() {
+                None => Self::One(first),
+                Some(second) => {
+                    let mut vec = vec![first, second];
+                    vec.extend(iter);
+                    Self::Many(vec)
+                }
+            },
+        }
+    }
+}
+
 
 /// generate a string to describe time of update/notify
 pub fn timestamp() -> u64 {
@@ -74,7 +116,8 @@ pub fn check_pin(manifest: &Manifest, name: &str) -> Result<Status> {
 }
 
 /// Check all pins, in parallel
-pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Status> {
+/// return true if has updates, false otherwise
+pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<bool> {
     // check every pin in parallel
     let results: HashMap<&str, Result<Status>> = names
         .par_iter()
@@ -97,23 +140,25 @@ pub fn check(manifest: &Manifest, names: Vec<String>) -> Result<Status> {
             _ => (),
         }
     }
-    if has_updates {
-        return Ok(Status::UpdateAvailable);
-    }
     if has_errors {
         return Err(eyre!("Errors while checking updates"));
     }
-    Ok(Status::UpToDate)
+    if has_updates {
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 /// update a single pin
-pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Outcome> {
-    let entry = manifest.update(name, None /* no forced revision */)?;
+pub fn update_pin(manifest: &mut Manifest, name: &str) -> Result<Option<String>> {
+    // let prev = manifest.find(name).map(|x| x.record.fetched.or(Some("".to_string())))?;
+    let to_update = (name, None /* no forced revision */);
+    let entry = manifest.update(to_update.into())?.first();
     let new_ref = entry
         .fetched
         .as_ref()
         .expect("failed to update entry revision");
-    Ok(Outcome::Updated(new_ref.to_string()))
+    Ok(Some(new_ref.to_string()))
 }
 
 /// Update multiple pins at once via parallelism

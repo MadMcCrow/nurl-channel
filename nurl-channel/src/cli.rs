@@ -5,7 +5,7 @@ use std::{path::PathBuf, process::ExitCode};
 use clap::Parser;
 use eyre::Result;
 
-use crate::commands::{Command, Run};
+use crate::commands::{Command};
 
 /// exit code of `check --exit-code` when an update is available
 pub const EXIT_UPDATE_AVAILABLE: u8 = 3;
