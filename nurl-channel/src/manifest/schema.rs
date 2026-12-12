@@ -12,6 +12,7 @@ use crate::manifest::{Pin, Record};
 use crate::output::Output;
 
 use super::format::Content;
+use super::pin::{Spec, State};
 
 /// current schema version
 pub(super) const SCHEMA_VERSION: u32 = 1;
@@ -23,29 +24,12 @@ const MIGRATIONS: &[Migration] = &[
     |_| Ok(()), // 0 -> 1 : layout unchanged, only adds the version
 ];
 
-/// the hand-writable part of a Record
-/// (written in file)
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Spec {
-    #[serde(flatten)]
-    source: Pin,
-    /// defaults to `<name>.nix` next to the manifest
-    #[serde(skip_serializing_if = "Option::is_none")]
-    output: Option<Output>,
-}
 
-/// the generated part of a Record
-/// (written in file)
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-struct State {
-    fetched: Option<String>,
-    last_updated: u64,
-    last_notified: u64,
-}
+
 
 /// What actually gets written in the file
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 struct Raw {
     #[serde(default)]
     schema: u32,
@@ -128,7 +112,6 @@ impl Map {
                     source: spec.source,
                     fetched: state.fetched,
                     last_updated: state.last_updated,
-                    last_notified: state.last_notified,
                     output,
                 };
                 (name, rec)

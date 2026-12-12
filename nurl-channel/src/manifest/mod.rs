@@ -201,27 +201,52 @@ impl Manifest {
 
     /// implementation function for a single entry
     /// takes `&self` : the `RwLock` gives the interior mutability (needed by rayon)
-    fn update_one(&self, name: &str, revision: Option<String>) -> Result<Outcome<Entry>> {
+    ///
+    /// * `name` - the name of the entry we want to edit
+    /// * `op`   - closure to edit the entry
+    pub fn edit(&self, name: &str, op : impl Fn(&mut Record) -> Result<()>) -> Result<Outcome<Entry>> {
         let mut rec = self
             .map
             .get(name)
             .ok_or_else(|| eyre!("failed to retrieve {name}"))?
             .write()
             .map_err(|_| eyre!("could not edit Record {name}"))?;
-        let updated = rec.deref_mut().update(&revision, revision.is_some())?;
+        let prev_rec = rec;
+        op(rec)?;
         let entry = Entry::try_new(name, &rec)?;
-        if updated {
+        if prev_rec != rec {
             Ok(Change(entry))
         } else {
             Ok(NoChange(entry))
         }
     }
 
+    /// implementation function for a single entry
+    /// takes `&self` : the `RwLock` gives the interior mutability (needed by rayon)
+    ///
+    /// * `name` - the name of the entry we want to update/edit
+    /// * `rev` - optionally the revision to use. if not provided, we just update the entry to latest
+    ///
+    fn update_one(&self, name: &str, rev : Option<String>) -> Result<Outcome<Entry>> {
+        self.edit(name, |rec| {
+            // get new revision
+            let new_rev = match rev {
+                None => Some(rec.pin.latest()?),
+                x => x.clone(),
+            };
+            // update state and write output
+            rec.state.fetched = new_rev;
+            rec.state.last_updated = timestamp();
+            rec.pin.output.write(&rec, new_rev)?;
+            Ok(rec)
+        })
+    }
+
     /// update with revision parameters
     /// the result only holds the entries that changed
     pub(crate) fn update(
         &mut self,
-        entries: Mult<(&str, Option<String>)>,
+        entries: Mult<(&str, Option<Record>)>,
     ) -> Result<Outcome<Mult<Entry>>> {
         let results: Vec<Result<Outcome<Entry>>> = entries
             .par_iter()
@@ -265,29 +290,6 @@ impl Manifest {
         self.update(to_update.into())
     }
 
-    /// make sure it has been notified
-    fn notified_one(&self, name: &str) -> Result<Entry> {
-        let mut rec = self
-            .map
-            .get(name)
-            .ok_or_else(|| eyre!("notifying failed : cannot retrieve {name}"))?
-            .write()
-            .map_err(|_| eyre!("could not edit Record {name}"))?;
-        rec.last_notified = timestamp();
-        Entry::try_new(name, &rec)
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn notified(&mut self, names: Mult<&str>) -> Result<Mult<Entry>> {
-        let results = names
-            .par_iter()
-            .map(|n| self.notified_one(n))
-            .filter_map(Result::ok)
-            .collect::<Vec<_>>();
-        self.save()?;
-        Ok(results.into())
-    }
-
     /// remove a source. fails if the name doesn't exist. return previous result
     pub fn remove(&mut self, name: &str) -> Result<Entry> {
         let removed_lock = self
@@ -311,7 +313,7 @@ impl Manifest {
     pub fn outputs(&self) -> Vec<PathBuf> {
         self.map
             .values()
-            .map(|e| <Output as Into<PathBuf>>::into(e.read().unwrap().output.clone()))
+            .map(|e| <Output as Into<PathBuf>>::into(e.read().unwrap().pin.output.clone()))
             .collect()
     }
 

@@ -1,8 +1,9 @@
 //! How to write a Source in the manifest.
 
+use std::path::PathBuf;
 use eyre::Result;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use serde_json::Value;
 
 use crate::commands::AddSource;
 use crate::output::Output;
@@ -10,33 +11,43 @@ use crate::sources::{Channel, Git, Source};
 use crate::timestamp;
 
 /// A source, as written in the manifest.
+/// also the hand-writable part of a Record
 /// allows to abstract the sources and de/serialize
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Pin {
-    Git(Git),
-    Channel(Channel),
+    Git {
+        #[serde(flatten)]
+        source : Git,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output: Option<Output>,
+    },
+    Channel {
+        #[serde(flatten)]
+        source : Channel,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output: Option<Output>,
+    },
 }
 
 impl Source for Pin {
     fn latest(&self) -> Result<String> {
         match self {
-            Self::Git(s) => s.latest(),
-            Self::Channel(s) => s.latest(),
+            Self::Git(s) => s.source.latest(),
+            Self::Channel(s) => s.source.latest(),
         }
     }
 
     fn nurl_args(&self, latest: &str) -> Vec<String> {
         match self {
-            Self::Git(s) => s.nurl_args(latest),
-            Self::Channel(s) => s.nurl_args(latest),
+            Self::Git(s) => s.source.nurl_args(latest),
+            Self::Channel(s) => s.source.nurl_args(latest),
         }
     }
 
     fn name(&self) -> &str {
         match self {
-            Self::Git(s) => s.name(),
-            Self::Channel(s) => s.name(),
+            Self::Git(s) => s.source.name(),
+            Self::Channel(s) => s.source.name(),
         }
     }
 }
@@ -49,65 +60,56 @@ impl From<AddSource> for Pin {
     }
 }
 
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// the generated, program managed part of a record
+/// (written in file)
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct State {
+    /// what was fetched last
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fetched: Option<String>,
+    /// last time (since EPOCH) that we updated this source
+    #[serde(skip_serializing_if = "is_zero")]
+    pub last_updated: u64,
+    /// extra data, added by other programs
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub metadata : BTreeMap<String, Value>,
+}
+
+impl State {
+    /// create empty
+    fn new()-> Self {
+        Self{
+            fetched: None,
+            last_updated :0,
+            metadata : {},
+        }
+    }
+}
+
 /// Record regroups the source and its current status
 /// it is stored in the manifest at runtime
 /// allows to abstract the sources and de/serialize
 #[derive(Debug, Clone)]
 pub struct Record {
     /// what we store
-    pub source: Pin,
-    /// what was fetched last
-    pub fetched: Option<String>,
-    /// last time we updated source, 0 is `UNIX_EPOCH`
-    pub last_updated: u64,
-    /// last time we notified the user about source, 0 is `UNIX_EPOCH`
-    pub last_notified: u64,
-    /// where the file is saved
-    pub output: Output,
+    pub pin: Pin,
+    /// current status
+    pub state: State,
 }
 
 impl Record {
     /// CTR
-    pub fn new(source: Pin, output: Option<impl Into<Output>>) -> Self {
+    pub fn new(source: &impl Into<Pin>) -> Self {
         let rev = source.latest();
         Self {
-            source: source.clone(),
-            fetched: rev.ok(),
-            last_updated: timestamp(), // right when creating it
-            last_notified: 0,          //UNIX_EPOCH -> 1/1/70 -> just like the nix store
-            output: if let Some(x) = output {
-                x.into()
-            } else {
-                let filename = source.name();
-                Output::new_default(PathBuf::from(format!("{filename}.nix")))
-            },
+            pin : source.into().clone(),
+            state : State::new(),
         }
-    }
-
-    /// return true if updated, false otherwise, error if encountered a problem
-    pub fn update(&mut self, rev: &Option<String>, force: bool) -> Result<bool> {
-        // get new revision
-        let new_rev = match rev {
-            None => Some(self.source.latest()?),
-            x => x.clone(),
-        };
-        // handle non forced case
-        if !force {
-            // skip when nothing changed and the file exists
-            if self.fetched == new_rev && self.output.exists() {
-                return Ok(false);
-            }
-        }
-        // update and write output
-        self.fetched = new_rev;
-        self.last_updated = timestamp();
-        self.write()?;
-        Ok(true)
-    }
-
-    /// write the entry output, as is
-    pub fn write(&self) -> Result<()> {
-        self.output
-            .write(&self.source, self.fetched.as_deref().unwrap_or(""))
     }
 }
