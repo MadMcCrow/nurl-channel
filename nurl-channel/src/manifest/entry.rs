@@ -66,12 +66,14 @@ impl Entry {
 
     pub fn status(&self) -> Status {
         let rec = &self.record;
-        let latest = rec.source.latest().unwrap_or_default();
-        let current = rec.fetched.clone().unwrap_or_default();
-        let output = &rec.output;
+        let latest = rec.pin.latest().unwrap_or_default();
+        let current = rec.state.fetched.clone().unwrap_or_default();
+        let Some(output) = rec.pin.output() else {
+            return Status::InvalidOutput(false);
+        };
         if !output.exists() {
             Status::InvalidOutput(false)
-        } else if output.check(&rec.source, &current).is_err() {
+        } else if output.check(&rec.pin, &current).is_err() {
             Status::InvalidOutput(true)
         } else if current == latest {
             Status::UpToDate(latest)

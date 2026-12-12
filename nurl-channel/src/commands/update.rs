@@ -34,7 +34,7 @@ impl Run for Update {
                     format!(
                         "{0}: updated to {1}",
                         e.name,
-                        e.record.fetched.as_deref().unwrap_or("no-rev")
+                        e.record.state.fetched.as_deref().unwrap_or("no-rev")
                     )
                 })
                 .collect::<Vec<_>>()

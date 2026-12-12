@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::sources::Source;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Git {
     /// repository url
     pub url: String,

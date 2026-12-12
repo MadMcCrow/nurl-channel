@@ -8,7 +8,6 @@ mod schema;
 use std::{
     collections::{BTreeMap, btree_map},
     fs,
-    ops::DerefMut,
     path::PathBuf,
     sync::{RwLock, RwLockReadGuard, RwLockWriteGuard},
 };
@@ -19,6 +18,7 @@ use rayon::prelude::*;
 
 // crate
 use crate::output::Output;
+use crate::sources::Source;
 use crate::{Mult, timestamp, write_atomic};
 
 // mods
@@ -204,17 +204,21 @@ impl Manifest {
     ///
     /// * `name` - the name of the entry we want to edit
     /// * `op`   - closure to edit the entry
-    pub fn edit(&self, name: &str, op : impl Fn(&mut Record) -> Result<()>) -> Result<Outcome<Entry>> {
+    pub fn edit(
+        &self,
+        name: &str,
+        op: impl Fn(&mut Record) -> Result<()>,
+    ) -> Result<Outcome<Entry>> {
         let mut rec = self
             .map
             .get(name)
             .ok_or_else(|| eyre!("failed to retrieve {name}"))?
             .write()
             .map_err(|_| eyre!("could not edit Record {name}"))?;
-        let prev_rec = rec;
-        op(rec)?;
+        let prev_rec = rec.clone();
+        op(&mut rec)?;
         let entry = Entry::try_new(name, &rec)?;
-        if prev_rec != rec {
+        if prev_rec != *rec {
             Ok(Change(entry))
         } else {
             Ok(NoChange(entry))
@@ -227,18 +231,26 @@ impl Manifest {
     /// * `name` - the name of the entry we want to update/edit
     /// * `rev` - optionally the revision to use. if not provided, we just update the entry to latest
     ///
-    fn update_one(&self, name: &str, rev : Option<String>) -> Result<Outcome<Entry>> {
+    fn update_one(&self, name: &str, rev: Option<String>) -> Result<Outcome<Entry>> {
         self.edit(name, |rec| {
             // get new revision
-            let new_rev = match rev {
-                None => Some(rec.pin.latest()?),
-                x => x.clone(),
+            let new_rev = match &rev {
+                None => rec.pin.latest()?,
+                Some(x) => x.clone(),
             };
-            // update state and write output
-            rec.state.fetched = new_rev;
+            let output = rec
+                .pin
+                .output()
+                .ok_or_else(|| eyre!("no output for {name}"))?;
+            // unless a revision is forced, skip when nothing changed and the file exists
+            if rev.is_none() && rec.state.fetched.as_ref() == Some(&new_rev) && output.exists() {
+                return Ok(());
+            }
+            // write output and update state
+            output.write(&rec.pin, &new_rev)?;
+            rec.state.fetched = Some(new_rev);
             rec.state.last_updated = timestamp();
-            rec.pin.output.write(&rec, new_rev)?;
-            Ok(rec)
+            Ok(())
         })
     }
 
@@ -246,7 +258,7 @@ impl Manifest {
     /// the result only holds the entries that changed
     pub(crate) fn update(
         &mut self,
-        entries: Mult<(&str, Option<Record>)>,
+        entries: Mult<(&str, Option<String>)>,
     ) -> Result<Outcome<Mult<Entry>>> {
         let results: Vec<Result<Outcome<Entry>>> = entries
             .par_iter()
@@ -313,7 +325,8 @@ impl Manifest {
     pub fn outputs(&self) -> Vec<PathBuf> {
         self.map
             .values()
-            .map(|e| <Output as Into<PathBuf>>::into(e.read().unwrap().pin.output.clone()))
+            .filter_map(|e| e.read().unwrap().pin.output().cloned())
+            .map(<Output as Into<PathBuf>>::into)
             .collect()
     }
 

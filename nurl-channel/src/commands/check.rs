@@ -39,7 +39,7 @@ impl Run for Check {
                     "{0} : new version available({1})",
                     e.name,
                     e.record
-                        .source
+                        .pin
                         .latest()
                         .unwrap_or_else(|_| "no-rev".to_string())
                 )

@@ -16,7 +16,7 @@ const NIX_PACKAGE_FORMAT: &str = "{pkgs,...} :\nwith pkgs;\n[Fetcher]";
 const NIX_BUILTIN_FORMAT: &str = "builtins.[Fetcher]";
 
 /// A type we can export
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "output", rename_all = "lowercase")]
 pub enum Output {
     /// output to a pkgs fetcher

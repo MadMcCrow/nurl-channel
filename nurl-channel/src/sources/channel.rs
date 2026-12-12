@@ -8,7 +8,7 @@ use ureq::ResponseExt;
 
 use crate::sources::Source;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
     /// channel link, e.g. <https://channels.nixos.org/nixos-26.05/nixexprs.tar.xz>
     pub url: String,

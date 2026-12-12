@@ -12,7 +12,7 @@ use crate::manifest::{Pin, Record};
 use crate::output::Output;
 
 use super::format::Content;
-use super::pin::{Spec, State};
+use super::pin::State;
 
 /// current schema version
 pub(super) const SCHEMA_VERSION: u32 = 1;
@@ -24,9 +24,6 @@ const MIGRATIONS: &[Migration] = &[
     |_| Ok(()), // 0 -> 1 : layout unchanged, only adds the version
 ];
 
-
-
-
 /// What actually gets written in the file
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -34,7 +31,7 @@ struct Raw {
     #[serde(default)]
     schema: u32,
     #[serde(default)]
-    sources: BTreeMap<String, Spec>,
+    sources: BTreeMap<String, Pin>,
     #[serde(default)]
     status: BTreeMap<String, State>,
 }
@@ -102,18 +99,12 @@ impl Map {
 
         let map = sources
             .into_iter()
-            .map(|(name, spec)| {
+            .map(|(name, mut pin)| {
                 let state = status.get(&name).cloned().unwrap_or_default();
-                let output = spec
-                    .output
-                    .unwrap_or_else(|| Output::new_default(format!("{name}.nix")));
+                pin.output_mut()
+                    .get_or_insert_with(|| Output::new_default(format!("{name}.nix")));
                 // .unwrap_or_else(|| Output::new_default(dir.join(format!("{name}.nix"))));
-                let rec = Record {
-                    source: spec.source,
-                    fetched: state.fetched,
-                    last_updated: state.last_updated,
-                    output,
-                };
+                let rec = Record { pin, state };
                 (name, rec)
             })
             .collect();
@@ -127,21 +118,8 @@ impl Map {
         let mut sources = BTreeMap::new();
         let mut status = BTreeMap::new();
         for (name, rec) in <BTreeMap<String, Record>>::iter(self) {
-            sources.insert(
-                name.clone(),
-                Spec {
-                    source: rec.source.clone(),
-                    output: Some(rec.output.clone()),
-                },
-            );
-            status.insert(
-                name.clone(),
-                State {
-                    fetched: rec.fetched.clone(),
-                    last_updated: rec.last_updated,
-                    last_notified: rec.last_notified,
-                },
-            );
+            sources.insert(name.clone(), rec.pin.clone());
+            status.insert(name.clone(), rec.state.clone());
         }
         let raw = Raw {
             schema: self.schema,

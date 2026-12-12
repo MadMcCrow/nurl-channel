@@ -8,7 +8,7 @@ use eyre::Result;
 use super::run::Run;
 use crate::{
     cli::Cli,
-    manifest::{Entry, Manifest, Outcome, Record},
+    manifest::{Entry, Manifest, Outcome, Pin, Record},
     output::Output,
 };
 
@@ -56,10 +56,9 @@ impl Run for Add {
             .output
             .clone()
             .unwrap_or_else(|| manifest.dir().join(format!("{}.nix", self.name)));
-        let record = Record::new(
-            self.source.clone().into(),
-            Some(Output::new(output, self.only_builtins)),
-        );
+        let mut pin = Pin::from(self.source.clone());
+        *pin.output_mut() = Some(Output::new(output, self.only_builtins));
+        let record = Record::new(pin);
         manifest.insert(Entry::try_new(&self.name, &record)?.into())?;
         Ok(Outcome::Change(format!("added new input {}", self.name)))
     }

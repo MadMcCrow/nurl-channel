@@ -186,14 +186,12 @@ pub fn update(manifest: &mut Manifest, names: Vec<String>) -> Result<bool> {
 pub fn add(
     manifest: &mut Manifest,
     name: &str,
-    source: Pin,
+    mut source: Pin,
     output: impl Into<Output>,
 ) -> Result<()> {
     // the name becomes a file name
-    manifest.insert(Mult::One(Entry::try_new(
-        name,
-        &Record::new(source, Some(output.into())),
-    )?))?;
+    *source.output_mut() = Some(output.into());
+    manifest.insert(Mult::One(Entry::try_new(name, &Record::new(source))?))?;
     println!("{name}: added");
     Ok(())
 }
